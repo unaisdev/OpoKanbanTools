@@ -194,3 +194,88 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* ── Board Timer: ▶/■ button on each board card ─────────────────────────── */
+
+.okt-board-timer {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 3;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 50%;
+  background: #ffffff;
+  color: #444;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.12s ease,
+    background-color 0.12s ease,
+    transform 0.12s ease;
+}
+
+.okt-board-timer svg {
+  width: 10px;
+  height: 10px;
+  display: block;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+.task:hover > .okt-board-timer,
+.okt-board-timer:focus-visible,
+.okt-board-timer--running,
+.okt-board-timer--busy,
+.okt-board-timer--error,
+html.okt-board-timer-always .okt-board-timer {
+  opacity: 1;
+}
+
+.okt-board-timer:hover:not(:disabled) {
+  transform: scale(1.1);
+}
+
+.okt-board-timer:disabled {
+  cursor: progress;
+}
+
+.okt-board-timer--running {
+  background: #d9534f;
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.okt-board-timer--busy svg {
+  animation: okt-board-timer-pulse 0.9s ease-in-out infinite;
+}
+
+.okt-board-timer--error {
+  background: #f0ad4e;
+  border-color: transparent;
+  color: #ffffff;
+}
+
+/* Keep the task name clear of the always-visible stop button. */
+.task:has(> .okt-board-timer--running) > .task-name,
+html.okt-board-timer-always .task > .task-name {
+  padding-right: 22px;
+}
+
+/* The native context menu is opened programmatically to hit "Start timer". */
+html.okt-quiet-menu .menu-wrapper {
+  opacity: 0 !important;
+}
+
+@keyframes okt-board-timer-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}

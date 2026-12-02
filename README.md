@@ -2,7 +2,7 @@
 
 Chrome extension (Manifest V3) that adds custom **action bubbles** next to an open KanbanFlow task, backed by a plugin architecture and an options page for credentials and tool toggles.
 
-Ships the plugin architecture, admin panel, **CI Build** (GitHub Actions from a KanbanFlow task), and **Sentry Actions** (resolve / assign / comment from the task rail).
+Ships the plugin architecture, admin panel, **CI Build** (GitHub Actions from a KanbanFlow task), **Sentry Actions** (resolve / assign / comment from the task rail), and **Board Timer** (start / stop the task timer straight from the board cards).
 
 ## Stack
 
@@ -133,6 +133,17 @@ Per-action controls on the linked Sentry issue: **resolve in next release**, **a
 2. Enable **Sentry Actions** in Options
 3. Open a KanbanFlow task whose title/description contains a Sentry issue URL — the bubble appears in the side rail
 4. Run the actions you need from the modal (already-done states are detected on load)
+
+## Board Timer tool
+
+Adds a ▶/■ button to every task card **on the board** to start or stop the KanbanFlow timer without opening the task. No credentials needed; disabled by default (opt-in from Options).
+
+- ▶ appears on hover (or always, with the **Mostrar siempre el botón** option); the card whose timer is running always shows a red ■
+- Clicking ▶ on another task while the timer is running stops the current one and starts the new one
+- Works through KanbanFlow's own UI (card context menu → *Start timer*, header *Stop* button), so it uses whatever mode the timer is in (stopwatch / pomodoro) and the time is logged as usual
+- Selectors live in `src/tools/board-timer/kanbanTimer.ts`; the board decoration in `boardTimer.ts`
+
+Board-level tools use the optional `mountBoard({ config })` hook of the plugin contract (must return a cleanup function). Tools without `renderModal` get no side-rail bubble.
 
 ## Adding another tool later
 

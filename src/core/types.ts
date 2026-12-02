@@ -59,7 +59,21 @@ export type ToolDefinition = {
   settingsFields: SettingsField[];
   usesGlobalSecrets?: GlobalSecretKey[];
   canShow?: (ctx: TaskContext, config: Record<string, unknown>) => boolean;
-  renderModal: (props: ToolModalProps) => ReactNode;
+  /**
+   * Modal opened from the task side-rail bubble. Tools without it get no
+   * bubble (e.g. board-only tools that only use `mountBoard`).
+   */
+  renderModal?: (props: ToolModalProps) => ReactNode;
+  /**
+   * Board-level integration (decorates cards on the board itself, outside the
+   * task dialog). Called while the tool is enabled; must return a cleanup
+   * function. Re-mounted when the tool config changes.
+   */
+  mountBoard?: (props: BoardMountProps) => () => void;
+};
+
+export type BoardMountProps = {
+  config: Record<string, unknown>;
 };
 
 export type ToolRuntimeState = {

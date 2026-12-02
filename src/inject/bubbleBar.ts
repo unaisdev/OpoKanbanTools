@@ -242,6 +242,8 @@ function createBubbleButton(
 
 function visibleTools(settings: PublicSettings): ToolDefinition[] {
   return getAllTools().filter((tool) => {
+    // Board-only tools (no modal) never get a side-rail bubble.
+    if (!tool.renderModal) return false;
     const state = settings.tools[tool.id];
     return state?.enabled ?? tool.defaultEnabled;
   });
