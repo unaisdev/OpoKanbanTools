@@ -12,8 +12,7 @@ registerTool({
   description:
     'Botón ▶/■ en cada tarjeta del tablero para iniciar o parar el timer de KanbanFlow sin abrir la tarea.',
   icon: timerIcon,
-  // No credentials needed, so it is on by default.
-  defaultEnabled: true,
+  defaultEnabled: false,
   settingsFields: [
     {
       key: 'alwaysVisible',

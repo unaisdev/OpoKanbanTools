@@ -19,15 +19,35 @@ type Options = {
 
 type ButtonView = 'idle' | 'running';
 
+function asCard(node: Node): HTMLElement | null {
+  return node instanceof HTMLElement && node.matches(CARD_SELECTOR)
+    ? node
+    : null;
+}
+
 /**
  * Adds a ▶/■ button to every task card on the board that starts or stops the
  * KanbanFlow timer for that task without opening the task dialog.
+ *
+ * Rendering is incremental:
+ * - new / changed cards are decorated individually (no full board scan);
+ * - all buttons are only refreshed when the view key changes (timer state,
+ *   busy task, error), so clock ticks and unrelated class changes are cheap.
  */
 export function mountBoardTimer({ alwaysVisible }: Options): () => void {
+  let disposed = false;
   let busyTaskId: string | null = null;
   let error: { taskId: string; message: string } | null = null;
   let errorTimer: number | undefined;
-  let scheduled = false;
+  let rafId: number | null = null;
+  /** Cards to decorate on the next frame. */
+  const pendingCards = new Set<HTMLElement>();
+  /** Re-read timer state on the next frame and refresh all if it changed. */
+  let stateDirty = false;
+  /** Force a full scan on the next frame (mount). */
+  let fullScan = true;
+  let lastViewKey = '';
+  let lastState: TimerState = { running: false, taskId: null };
 
   const root = document.documentElement;
   root.classList.toggle(ALWAYS_VISIBLE_CLASS, alwaysVisible);
@@ -60,11 +80,8 @@ export function mountBoardTimer({ alwaysVisible }: Options): () => void {
     return btn;
   };
 
-  const applyView = (
-    btn: HTMLButtonElement,
-    taskId: string,
-    state: TimerState,
-  ): void => {
+  const applyView = (btn: HTMLButtonElement, taskId: string): void => {
+    const state = lastState;
     const view: ButtonView = state.taskId === taskId ? 'running' : 'idle';
     const busy = busyTaskId !== null;
     const isBusyHere = busyTaskId === taskId;
@@ -92,55 +109,85 @@ export function mountBoardTimer({ alwaysVisible }: Options): () => void {
     if (btn.getAttribute('aria-label') !== label) {
       btn.setAttribute('aria-label', label);
     }
-
-    // Reserve room for the always-visible stop button on the running card.
-    btn.parentElement?.classList.toggle(
-      'okt-board-timer-card--running',
-      view === 'running',
-    );
   };
 
-  const render = (): void => {
-    scheduled = false;
-    const state = readTimerState();
-    const cards = document.querySelectorAll<HTMLElement>(CARD_SELECTOR);
-    for (const card of cards) {
-      const taskId = card.dataset.taskid;
-      if (!taskId) continue;
-      let btn = card.querySelector<HTMLButtonElement>(
-        `:scope > button[${BTN_ATTR}]`,
-      );
-      if (!btn) {
-        btn = createButton(taskId);
-        card.appendChild(btn);
-      } else if (btn.getAttribute(BTN_ATTR) !== taskId) {
-        // Card element reused by KanbanFlow for another task.
-        btn.setAttribute(BTN_ATTR, taskId);
-      }
-      applyView(btn, taskId, state);
+  /** Ensures the card has an up-to-date button. */
+  const decorate = (card: HTMLElement): void => {
+    if (!card.isConnected) return;
+    const taskId = card.dataset.taskid;
+    if (!taskId) return;
+    let btn = card.querySelector<HTMLButtonElement>(
+      `:scope > button[${BTN_ATTR}]`,
+    );
+    if (!btn) {
+      btn = createButton(taskId);
+      card.appendChild(btn);
+    } else if (btn.getAttribute(BTN_ATTR) !== taskId) {
+      // Card element reused by KanbanFlow for another task.
+      btn.setAttribute(BTN_ATTR, taskId);
     }
+    applyView(btn, taskId);
+  };
+
+  const viewKey = (): string =>
+    [
+      lastState.running,
+      lastState.taskId,
+      busyTaskId,
+      error?.taskId,
+      error?.message,
+    ].join('|');
+
+  const render = (): void => {
+    rafId = null;
+    if (disposed) return;
+
+    if (stateDirty || fullScan) {
+      stateDirty = false;
+      lastState = readTimerState();
+    }
+
+    const key = viewKey();
+    if (fullScan || key !== lastViewKey) {
+      fullScan = false;
+      lastViewKey = key;
+      pendingCards.clear();
+      document
+        .querySelectorAll<HTMLElement>(CARD_SELECTOR)
+        .forEach(decorate);
+      return;
+    }
+
+    for (const card of pendingCards) decorate(card);
+    pendingCards.clear();
   };
 
   const schedule = (): void => {
-    if (scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(render);
+    if (disposed || rafId !== null) return;
+    rafId = requestAnimationFrame(render);
+  };
+
+  const markStateDirty = (): void => {
+    stateDirty = true;
+    schedule();
   };
 
   const showError = (taskId: string, message: string): void => {
+    if (disposed) return;
     error = { taskId, message };
     window.clearTimeout(errorTimer);
     errorTimer = window.setTimeout(() => {
+      if (disposed) return;
       error = null;
       schedule();
     }, ERROR_MS);
   };
 
   async function toggle(taskId: string): Promise<void> {
-    if (busyTaskId) return;
+    if (disposed || busyTaskId) return;
     busyTaskId = taskId;
     error = null;
-    schedule();
+    markStateDirty();
     try {
       const state = readTimerState();
       if (state.running && state.taskId === taskId) {
@@ -155,7 +202,7 @@ export function mountBoardTimer({ alwaysVisible }: Options): () => void {
       showError(taskId, message);
     } finally {
       busyTaskId = null;
-      schedule();
+      markStateDirty();
     }
   }
 
@@ -163,16 +210,50 @@ export function mountBoardTimer({ alwaysVisible }: Options): () => void {
     node instanceof Element &&
     (node.hasAttribute(BTN_ATTR) || Boolean(node.closest(`[${BTN_ATTR}]`)));
 
+  const collectCards = (node: Node): void => {
+    if (!(node instanceof HTMLElement) || isOwnNode(node)) return;
+    const card = asCard(node);
+    if (card) {
+      pendingCards.add(card);
+      return;
+    }
+    node
+      .querySelectorAll<HTMLElement>(CARD_SELECTOR)
+      .forEach((card) => pendingCards.add(card));
+  };
+
   const observer = new MutationObserver((mutations) => {
-    const relevant = mutations.some((m) => {
-      if (isOwnNode(m.target)) return false;
-      if (m.type === 'attributes') return true;
-      if (m.type === 'characterData') return true;
-      for (const n of m.addedNodes) if (!isOwnNode(n)) return true;
-      for (const n of m.removedNodes) if (!isOwnNode(n)) return true;
-      return false;
-    });
-    if (relevant) schedule();
+    let touched = false;
+    for (const m of mutations) {
+      if (m.type === 'attributes') {
+        if (isOwnNode(m.target)) continue;
+        // Timer state lives in classes (card selection, header pill, panel).
+        stateDirty = true;
+        const card = asCard(m.target);
+        if (m.attributeName === 'data-taskid' && card) pendingCards.add(card);
+        touched = true;
+        continue;
+      }
+
+      if (m.type === 'characterData') {
+        // Title clock tick: only a trigger, state is re-read from the DOM.
+        stateDirty = true;
+        touched = true;
+        continue;
+      }
+
+      // childList
+      if (isOwnNode(m.target)) continue;
+      for (const n of m.addedNodes) collectCards(n);
+      const parentCard = asCard(m.target);
+      for (const n of m.removedNodes) {
+        // KanbanFlow re-rendered a card and dropped our button: re-add it.
+        if (parentCard && isOwnNode(n)) pendingCards.add(parentCard);
+      }
+      stateDirty = true;
+      touched = true;
+    }
+    if (touched) schedule();
   });
 
   observer.observe(document.documentElement, {
@@ -194,14 +275,13 @@ export function mountBoardTimer({ alwaysVisible }: Options): () => void {
   schedule();
 
   return () => {
+    disposed = true;
     observer.disconnect();
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = null;
     window.clearTimeout(errorTimer);
+    pendingCards.clear();
     root.classList.remove(ALWAYS_VISIBLE_CLASS);
-    document
-      .querySelectorAll(`[${BTN_ATTR}]`)
-      .forEach((el) => el.remove());
-    document
-      .querySelectorAll('.okt-board-timer-card--running')
-      .forEach((el) => el.classList.remove('okt-board-timer-card--running'));
+    document.querySelectorAll(`[${BTN_ATTR}]`).forEach((el) => el.remove());
   };
 }

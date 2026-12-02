@@ -10,7 +10,8 @@
  *                    for the submenu variant.
  * - Running:         `.collapsedTimer--running` (header pill) or
  *                    `.timerHome-stop` (expanded timer panel). The tab title is
- *                    also prefixed with the clock ("00:12 Board – KanbanFlow").
+ *                    also prefixed with the clock ("00:12 Board – KanbanFlow"),
+ *                    but that is only used as an observer trigger.
  * - Stop:            `.collapsedTimer-stop` or `.timerHome-stop`.
  */
 
@@ -29,7 +30,6 @@ const MENU_OVERLAY_SELECTOR = '.menu-wrapper .menu-overlay';
 const START_MENU_ICON_SELECTOR = '.menu-wrapper .context-icon-selectInTimer';
 const SUBMENU_ITEM_SELECTOR = ':scope > .menu-list > .menu-item';
 const START_LABEL_RE = /start|iniciar|empezar|comenzar|arrancar/i;
-const CLOCK_TITLE_RE =/^\d{1,2}:\d{2}(?::\d{2})?\s/;
 
 /** While set on <html>, the native context menu is invisible (we open it programmatically). */
 export const QUIET_MENU_CLASS = 'okt-quiet-menu';
@@ -40,10 +40,13 @@ export type TimerState = {
   taskId: string | null;
 };
 
+/**
+ * Source of truth: timer DOM only. The tab title is NOT used here (a board
+ * named e.g. "10:30 Daily" would look like a running clock); the board
+ * observer only uses title changes as a trigger to re-read this.
+ */
 export function readTimerState(): TimerState {
-  const running =
-    Boolean(document.querySelector(RUNNING_SELECTOR)) ||
-    CLOCK_TITLE_RE.test(document.title);
+  const running = Boolean(document.querySelector(RUNNING_SELECTOR));
   if (!running) return { running: false, taskId: null };
   const selected = document.querySelector<HTMLElement>(SELECTED_CARD_SELECTOR);
   return { running: true, taskId: selected?.dataset.taskid ?? null };

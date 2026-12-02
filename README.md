@@ -136,7 +136,7 @@ Per-action controls on the linked Sentry issue: **resolve in next release**, **a
 
 ## Board Timer tool
 
-Adds a ▶/■ button to every task card **on the board** to start or stop the KanbanFlow timer without opening the task. No credentials needed, enabled by default.
+Adds a ▶/■ button to every task card **on the board** to start or stop the KanbanFlow timer without opening the task. No credentials needed; disabled by default (opt-in from Options).
 
 - ▶ appears on hover (or always, with the **Mostrar siempre el botón** option); the card whose timer is running always shows a red ■
 - Clicking ▶ on another task while the timer is running stops the current one and starts the new one

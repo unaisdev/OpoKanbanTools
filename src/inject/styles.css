@@ -264,7 +264,7 @@ html.okt-board-timer-always .okt-board-timer {
 }
 
 /* Keep the task name clear of the always-visible stop button. */
-.task.okt-board-timer-card--running > .task-name,
+.task:has(> .okt-board-timer--running) > .task-name,
 html.okt-board-timer-always .task > .task-name {
   padding-right: 22px;
 }
