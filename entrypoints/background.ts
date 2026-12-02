@@ -42,12 +42,29 @@ async function broadcastSettings(settings: PublicSettings): Promise<void> {
   );
 }
 
-/** Strip Origin/Referer on Sentry API calls so CSRF does not reject chrome-extension://. */
+/**
+ * Strip Origin/Referer on Sentry API calls so CSRF does not reject
+ * chrome-extension://.
+ *
+ * Must ONLY touch the extension's own requests (made from the service worker,
+ * i.e. not tied to any tab). Applied to every request it broke sentry.io
+ * itself: the web app at {org}.sentry.io calls {region}.sentry.io/api/
+ * cross-origin with credentials, and without Origin Sentry answers
+ * `Access-Control-Allow-Origin: *`, which browsers reject for credentialed
+ * requests → CORS errors and Sentry never loads.
+ *
+ * `tabIds` is only allowed on session rules, so this is a session rule
+ * (re-installed on every service-worker start).
+ */
 const SENTRY_STRIP_ORIGIN_RULE_ID = 1001;
 
 async function ensureSentryOriginRules(): Promise<void> {
   try {
+    // Remove the old global dynamic rule left by previous versions.
     await browser.declarativeNetRequest.updateDynamicRules({
+      removeRuleIds: [SENTRY_STRIP_ORIGIN_RULE_ID],
+    });
+    await browser.declarativeNetRequest.updateSessionRules({
       removeRuleIds: [SENTRY_STRIP_ORIGIN_RULE_ID],
       addRules: [
         {
@@ -63,6 +80,10 @@ async function ensureSentryOriginRules(): Promise<void> {
           condition: {
             regexFilter: '^https://([^/]+\\.)?sentry\\.io/api/',
             resourceTypes: ['xmlhttprequest', 'other'],
+            // Only requests not tied to a tab (our service worker fetches).
+            tabIds: [browser.tabs.TAB_ID_NONE],
+            // Belt and braces: never touch requests started by Sentry pages.
+            excludedInitiatorDomains: ['sentry.io'],
           },
         },
       ],
