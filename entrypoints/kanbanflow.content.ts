@@ -2,6 +2,10 @@ import '@/src/tools';
 import { sendMessage, type OktEvent } from '@/src/core/messaging';
 import type { PublicSettings } from '@/src/core/types';
 import { startBubbleObserver, syncBubbles } from '@/src/inject/bubbleBar';
+import {
+  syncBoardFeatures,
+  unmountBoardFeatures,
+} from '@/src/inject/boardFeatures';
 import injectStyles from '@/src/inject/styles.css?inline';
 
 function injectCss(css: string): void {
@@ -35,10 +39,12 @@ export default defineContentScript({
     });
 
     const stop = startBubbleObserver(() => settings);
+    syncBoardFeatures(settings);
 
     const applySettings = (next: PublicSettings) => {
       settings = next;
       syncBubbles(settings);
+      syncBoardFeatures(settings);
     };
 
     browser.runtime.onMessage.addListener((message) => {
@@ -52,6 +58,13 @@ export default defineContentScript({
       void sendMessage({ type: 'GET_SETTINGS' }).then(applySettings);
     });
 
-    window.addEventListener('unload', () => stop(), { once: true });
+    window.addEventListener(
+      'unload',
+      () => {
+        stop();
+        unmountBoardFeatures();
+      },
+      { once: true },
+    );
   },
 });

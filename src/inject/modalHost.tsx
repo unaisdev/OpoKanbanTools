@@ -99,7 +99,7 @@ export function openToolModal({
       iconHtml={typeof tool.icon === 'string' ? tool.icon : undefined}
       onClose={onClose}
     >
-      {tool.renderModal({ task, config, onClose, secretStatus })}
+      {tool.renderModal?.({ task, config, onClose, secretStatus })}
     </ModalShell>,
   );
 }
