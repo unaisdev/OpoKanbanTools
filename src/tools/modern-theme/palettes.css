@@ -1,0 +1,206 @@
+/*
+ * OpoKanbanTools — Modern theme: style palettes.
+ *
+ * `data-okt-palette` on <html> picks a palette; `data-okt-theme-mode`
+ * (light | dark, resolved from "Apariencia") picks its variant. Palettes only
+ * redefine tokens, so every component in theme.css / taskDialog.css follows.
+ * Loaded last: each block is `[palette][mode]`, more specific than the base
+ * light / dark token blocks, so the palette always wins.
+ *
+ * The accent color stays independent (Options color picker).
+ */
+
+/* ── Sepia: warm paper tones, easy on the eyes ─────────────────────────── */
+
+html.okt-theme[data-okt-palette='sepia'][data-okt-theme-mode='light'] {
+  --okt-bg: #efe6d2;
+  --okt-surface: #fbf6ea;
+  --okt-surface-2: #f5eddb;
+  --okt-card: #fffaf0;
+  --okt-panel: #f8f1e1;
+  --okt-text: #3a2e1f;
+  --okt-text-2: #5a4a35;
+  --okt-text-3: #7f6b50;
+  --okt-line: #e2d5b9;
+  --okt-hairline: rgba(58, 46, 31, 0.1);
+  --okt-chip: rgba(90, 74, 53, 0.09);
+  --okt-chip-text: #5a4a35;
+  --okt-danger: #b4432d;
+  --okt-timer-bg: #3a2e1f;
+  --okt-shadow-sm: 0 1px 2px rgba(58, 46, 31, 0.06),
+    0 1px 3px rgba(58, 46, 31, 0.08);
+  --okt-shadow-md: 0 6px 16px rgba(58, 46, 31, 0.12),
+    0 2px 4px rgba(58, 46, 31, 0.06);
+  --okt-shadow-lg: 0 16px 40px rgba(58, 46, 31, 0.2),
+    0 4px 10px rgba(58, 46, 31, 0.08);
+  --okt-tint: 8%;
+}
+
+html.okt-theme[data-okt-palette='sepia'][data-okt-theme-mode='dark'] {
+  --okt-bg: #1c1712;
+  --okt-surface: #26201a;
+  --okt-surface-2: #211b15;
+  --okt-card: #2d261e;
+  --okt-panel: #231d17;
+  --okt-text: #eee2cc;
+  --okt-text-2: #d9c9ad;
+  --okt-text-3: #a8957a;
+  --okt-line: #3d3328;
+  --okt-hairline: rgba(255, 240, 215, 0.07);
+  --okt-chip: rgba(255, 240, 215, 0.08);
+  --okt-chip-text: #d9c9ad;
+  --okt-danger: #e57a62;
+  --okt-timer-bg: #3d3328;
+  --okt-tint: 8%;
+}
+
+/* ── Nord: cool arctic blues (nordtheme.com palette) ───────────────────── */
+
+html.okt-theme[data-okt-palette='nord'][data-okt-theme-mode='light'] {
+  --okt-bg: #e5e9f0;
+  --okt-surface: #eceff4;
+  --okt-surface-2: #e8ecf2;
+  --okt-card: #f8f9fb;
+  --okt-panel: #f2f4f8;
+  --okt-text: #2e3440;
+  --okt-text-2: #3b4252;
+  --okt-text-3: #4c566a;
+  --okt-line: #d8dee9;
+  --okt-hairline: rgba(46, 52, 64, 0.1);
+  --okt-chip: rgba(76, 86, 106, 0.1);
+  --okt-chip-text: #3b4252;
+  --okt-danger: #bf616a;
+  --okt-timer-bg: #2e3440;
+}
+
+html.okt-theme[data-okt-palette='nord'][data-okt-theme-mode='dark'] {
+  --okt-bg: #2e3440;
+  --okt-surface: #3b4252;
+  --okt-surface-2: #353c4a;
+  --okt-card: #434c5e;
+  --okt-panel: #353c4a;
+  --okt-text: #eceff4;
+  --okt-text-2: #e5e9f0;
+  --okt-text-3: #aeb7c8;
+  --okt-line: #4c566a;
+  --okt-hairline: rgba(236, 239, 244, 0.08);
+  --okt-chip: rgba(236, 239, 244, 0.09);
+  --okt-chip-text: #e5e9f0;
+  --okt-danger: #d08770;
+  --okt-timer-bg: #3b4252;
+  --okt-tint: 10%;
+}
+
+/* ── Solarized (ethanschoonover.com/solarized) ─────────────────────────── */
+
+html.okt-theme[data-okt-palette='solarized'][data-okt-theme-mode='light'] {
+  --okt-bg: #eee8d5;
+  --okt-surface: #fdf6e3;
+  --okt-surface-2: #f5efdc;
+  --okt-card: #fdf6e3;
+  --okt-panel: #f7f0dc;
+  --okt-text: #073642;
+  --okt-text-2: #586e75;
+  --okt-text-3: #6c7f80;
+  --okt-line: #e3dcc6;
+  --okt-hairline: rgba(7, 54, 66, 0.1);
+  --okt-chip: rgba(88, 110, 117, 0.1);
+  --okt-chip-text: #586e75;
+  --okt-danger: #dc322f;
+  --okt-timer-bg: #073642;
+}
+
+html.okt-theme[data-okt-palette='solarized'][data-okt-theme-mode='dark'] {
+  --okt-bg: #002b36;
+  --okt-surface: #073642;
+  --okt-surface-2: #04313c;
+  --okt-card: #0a3c48;
+  --okt-panel: #04313c;
+  --okt-text: #eee8d5;
+  --okt-text-2: #93a1a1;
+  --okt-text-3: #839496;
+  --okt-line: #11495a;
+  --okt-hairline: rgba(147, 161, 161, 0.12);
+  --okt-chip: rgba(147, 161, 161, 0.12);
+  --okt-chip-text: #93a1a1;
+  --okt-danger: #dc322f;
+  --okt-timer-bg: #073642;
+  --okt-tint: 10%;
+}
+
+/* ── Alto contraste: accessibility (strong text, borders, focus) ───────── */
+
+html.okt-theme[data-okt-palette='contrast'][data-okt-theme-mode='light'] {
+  --okt-bg: #ffffff;
+  --okt-surface: #ffffff;
+  --okt-surface-2: #f2f2f2;
+  --okt-card: #ffffff;
+  --okt-panel: #fafafa;
+  --okt-text: #000000;
+  --okt-text-2: #111111;
+  --okt-text-3: #333333;
+  --okt-line: #767676;
+  --okt-hairline: rgba(0, 0, 0, 0.45);
+  --okt-chip: #e8e8e8;
+  --okt-chip-text: #000000;
+  --okt-danger: #b00020;
+  --okt-timer-bg: #000000;
+  --okt-header-bg: #000000;
+  --okt-tint: 6%;
+  --okt-shadow-sm: none;
+  --okt-shadow-md: 0 0 0 1px #000000;
+  --okt-shadow-lg: 0 0 0 2px #000000;
+}
+
+html.okt-theme[data-okt-palette='contrast'][data-okt-theme-mode='dark'] {
+  --okt-bg: #000000;
+  --okt-surface: #0d0d0d;
+  --okt-surface-2: #000000;
+  --okt-card: #121212;
+  --okt-panel: #0a0a0a;
+  --okt-text: #ffffff;
+  --okt-text-2: #f2f2f2;
+  --okt-text-3: #d0d0d0;
+  --okt-line: #8a8a8a;
+  --okt-hairline: rgba(255, 255, 255, 0.45);
+  --okt-chip: #262626;
+  --okt-chip-text: #ffffff;
+  --okt-danger: #ff6b6b;
+  --okt-timer-bg: #1a1a1a;
+  --okt-header-bg: #000000;
+  --okt-tint: 8%;
+  --okt-shadow-sm: none;
+  --okt-shadow-md: 0 0 0 1px #ffffff;
+  --okt-shadow-lg: 0 0 0 2px #ffffff;
+}
+
+/* Thicker card frame, bolder names, outlined labels, visible focus. */
+html.okt-theme[data-okt-palette='contrast'] .task {
+  border-color: var(--okt-text);
+  border-left-color: var(--okt-task, #94a3b8);
+  border-width: 2px;
+  border-left-width: 6px;
+}
+
+html.okt-theme[data-okt-palette='contrast'] .task:hover {
+  border-color: var(--okt-accent-strong);
+  border-left-color: var(--okt-task, #94a3b8);
+}
+
+html.okt-theme[data-okt-palette='contrast'] .task-name {
+  font-weight: 600;
+}
+
+html.okt-theme[data-okt-palette='contrast'] .task .task-label,
+html.okt-theme[data-okt-palette='contrast'] .taskDetails-labels-item {
+  border-color: var(--okt-text-3);
+}
+
+html.okt-theme[data-okt-palette='contrast'] .header {
+  box-shadow: inset 0 -3px 0 var(--okt-accent);
+}
+
+html.okt-theme[data-okt-palette='contrast'] :focus-visible {
+  outline: 3px solid var(--okt-accent);
+  outline-offset: 2px;
+}

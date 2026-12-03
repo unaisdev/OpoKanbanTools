@@ -1,0 +1,513 @@
+/*
+ * OpoKanbanTools — Modern theme for KanbanFlow.
+ *
+ * Everything is scoped under `html.okt-theme` (set by mountModernTheme) so the
+ * page is untouched while the tool is disabled. KanbanFlow already exposes its
+ * board palette as `--board-*` custom properties (see its light / dark
+ * `[data-theme]` blocks); we remap those to our tokens and only restyle
+ * components where variables are not enough (cards, labels, menus, dialogs).
+ *
+ * Attributes on <html>:
+ *   data-okt-theme-mode = light | dark
+ *   data-okt-density    = comfortable | compact
+ *   data-okt-palette    = modern | sepia | nord | solarized | contrast
+ *                         (tokens overridden in palettes.css)
+ *
+ * Inline on <html> (set by theme.ts): --okt-accent (any hex picked in
+ * Options) and --okt-accent-strong (darkened for white-text contrast).
+ */
+
+/* ── Tokens ────────────────────────────────────────────────────────────── */
+
+html.okt-theme {
+  --okt-accent: #6366f1;
+  --okt-accent-strong: #4f46e5;
+
+  --okt-bg: #eef1f6;
+  --okt-surface: #ffffff;
+  --okt-surface-2: #f6f7fb;
+  --okt-card: #ffffff;
+  --okt-text: #0f172a;
+  --okt-text-2: #334155;
+  --okt-text-3: #64748b;
+  --okt-line: #e2e8f0;
+  --okt-hairline: rgba(15, 23, 42, 0.08);
+  --okt-chip: rgba(15, 23, 42, 0.06);
+  --okt-chip-text: #334155;
+  --okt-danger: #dc2626;
+  --okt-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05),
+    0 1px 3px rgba(15, 23, 42, 0.07);
+  --okt-shadow-md: 0 6px 16px rgba(15, 23, 42, 0.1),
+    0 2px 4px rgba(15, 23, 42, 0.06);
+  --okt-shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.18),
+    0 4px 10px rgba(15, 23, 42, 0.08);
+  /* How much of the task color tints the card background. */
+  --okt-tint: 7%;
+  --okt-radius: 10px;
+  --okt-header-bg: linear-gradient(
+    90deg,
+    var(--okt-accent-strong),
+    color-mix(in srgb, var(--okt-accent-strong) 72%, #0f172a)
+  );
+  --okt-timer-bg: #0f172a;
+
+  --okt-accent-soft: color-mix(in srgb, var(--okt-accent) 13%, transparent);
+  --okt-ring: color-mix(in srgb, var(--okt-accent) 55%, transparent);
+
+  color-scheme: light;
+}
+
+html.okt-theme[data-okt-theme-mode='dark'] {
+  --okt-bg: #0b1020;
+  --okt-surface: #121a2b;
+  --okt-surface-2: #0f1626;
+  --okt-card: #182134;
+  --okt-text: #e5e9f0;
+  --okt-text-2: #cbd5e1;
+  --okt-text-3: #94a3b8;
+  --okt-line: #26324a;
+  --okt-hairline: rgba(255, 255, 255, 0.07);
+  --okt-chip: rgba(255, 255, 255, 0.08);
+  --okt-chip-text: #cbd5e1;
+  --okt-danger: #f87171;
+  --okt-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --okt-shadow-md: 0 8px 20px rgba(0, 0, 0, 0.45),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+  --okt-shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.55);
+  --okt-tint: 9%;
+  --okt-header-bg: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--okt-accent) 38%, var(--okt-bg)),
+    var(--okt-bg) 70%
+  );
+  --okt-timer-bg: #1e293b;
+  --okt-accent-soft: color-mix(in srgb, var(--okt-accent) 22%, transparent);
+
+  color-scheme: dark;
+}
+
+/* KanbanFlow board variables → our tokens. Also applied on any element that
+   carries KanbanFlow's own data-theme, so its native dark mode can't win. */
+html.okt-theme,
+html.okt-theme [data-theme] {
+  --personal-headerBgColor: transparent;
+  --board-loadingContainerBgColor: var(--okt-bg);
+  --board-bgColor: var(--okt-bg);
+  --board-tableBgColor: var(--okt-surface-2);
+  --board-boardHeaderColor: var(--okt-text);
+  --board-boardHeaderMenuColor: var(--okt-text);
+  --board-headerCellBgColor: var(--okt-surface);
+  --board-headerNameColor: var(--okt-text);
+  --board-taskListCellHeaderBgColor: var(--okt-surface);
+  --board-collapsedColumnNameColor: var(--okt-text-3);
+  --board-collapsedColumnNameDropTargetColor: var(--okt-text);
+  --board-taskCountOrLimitColor: var(--okt-text-3);
+  --board-mainBorderColor: var(--okt-line);
+  --board-lightBorderColor: var(--okt-line);
+  --board-innerBorderBetweenColumnsColor: var(--okt-line);
+  --board-swimlaneResizeLineBgColor: var(--okt-accent);
+  --board-headerWarningTextColor: var(--okt-danger);
+  --board-warningLineColor: var(--okt-danger);
+  --board-scrollbar-bgColor: transparent;
+  --board-scrollbar-thumbBgColor: color-mix(in srgb, var(--okt-text-3) 45%, transparent);
+  --board-scrollbar-cornerBgColor: transparent;
+  --board-taskListGroupLabelColor: var(--okt-text-3);
+  --board-taskListGroupLabelLineColor: var(--okt-line);
+  --board-taskListGroupLabelHighlightColor: var(--okt-accent);
+  --board-taskListGroupLabelHighlightLineColor: var(--okt-accent);
+  --board-taskSortPlaceholderColor: var(--okt-accent-soft);
+  --board-taskListCellCollapsedDropTargetBgColor: var(--okt-accent-soft);
+  --board-headerDetailsHeaderColor: var(--okt-text-3);
+  --board-addTaskIconColor: var(--okt-accent);
+  --board-addTaskIconHoverColor: var(--okt-accent-strong);
+  --board-addTaskHoverBgColor: var(--okt-accent-soft);
+  --board-addTaskActiveBgColor: var(--okt-accent-soft);
+  --boardMenu-iconHoverBgColor: var(--okt-chip);
+  --boardMenu-iconActiveBgColor: var(--okt-accent-soft);
+  --boardLayout-iconHoverBgColor: var(--okt-chip);
+  --boardLayout-iconActiveBgColor: var(--okt-accent-soft);
+}
+
+/* Task color → accent stripe. Saturated versions of KanbanFlow's palette. */
+html.okt-theme .taskBorderColor-yellow { --okt-task: #eab308; }
+html.okt-theme .taskBorderColor-white { --okt-task: #94a3b8; }
+html.okt-theme .taskBorderColor-red { --okt-task: #ef4444; }
+html.okt-theme .taskBorderColor-green { --okt-task: #22c55e; }
+html.okt-theme .taskBorderColor-blue { --okt-task: #3b82f6; }
+html.okt-theme .taskBorderColor-orange { --okt-task: #f97316; }
+html.okt-theme .taskBorderColor-purple { --okt-task: #a855f7; }
+html.okt-theme .taskBorderColor-cyan { --okt-task: #06b6d4; }
+html.okt-theme .taskBorderColor-magenta { --okt-task: #d946ef; }
+html.okt-theme .taskBorderColor-brown { --okt-task: #b45309; }
+html.okt-theme .taskBorderColor-custom1 { --okt-task: var(--taskBorderColor-custom1, #94a3b8); }
+html.okt-theme .taskBorderColor-custom2 { --okt-task: var(--taskBorderColor-custom2, #94a3b8); }
+html.okt-theme .taskBorderColor-custom3 { --okt-task: var(--taskBorderColor-custom3, #94a3b8); }
+html.okt-theme .taskBorderColor-custom4 { --okt-task: var(--taskBorderColor-custom4, #94a3b8); }
+html.okt-theme .taskBorderColor-custom5 { --okt-task: var(--taskBorderColor-custom5, #94a3b8); }
+html.okt-theme .taskBorderColor-custom6 { --okt-task: var(--taskBorderColor-custom6, #94a3b8); }
+html.okt-theme .taskBorderColor-custom7 { --okt-task: var(--taskBorderColor-custom7, #94a3b8); }
+html.okt-theme .taskBorderColor-custom8 { --okt-task: var(--taskBorderColor-custom8, #94a3b8); }
+html.okt-theme .taskBorderColor-custom9 { --okt-task: var(--taskBorderColor-custom9, #94a3b8); }
+html.okt-theme .taskBorderColor-custom10 { --okt-task: var(--taskBorderColor-custom10, #94a3b8); }
+
+/* ── Page & top header ─────────────────────────────────────────────────── */
+
+html.okt-theme body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html.okt-theme .header {
+  background: var(--okt-header-bg) !important;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12);
+}
+
+html.okt-theme .menuLinks-item,
+html.okt-theme .boardSelect-currentBoard {
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.16);
+  transition: background-color 0.15s ease;
+}
+
+html.okt-theme .menuLinks-item:hover,
+html.okt-theme .boardSelect-currentBoard:hover {
+  background-color: rgba(255, 255, 255, 0.26);
+}
+
+/* ── Board header (name, members, filters, timer pill) ─────────────────── */
+
+html.okt-theme .boardHeader-boardName {
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+html.okt-theme .boardHeader-menuButton {
+  border-radius: 8px;
+}
+
+html.okt-theme .boardHeader-menuButton:hover {
+  background-color: var(--okt-chip);
+  opacity: 1;
+}
+
+html.okt-theme .collapsedTimer {
+  background: var(--okt-timer-bg);
+  border-radius: 999px;
+  box-shadow: var(--okt-shadow-sm);
+  font-feature-settings: 'tnum';
+}
+
+html.okt-theme .collapsedTimer--running {
+  background: linear-gradient(
+    90deg,
+    var(--okt-accent-strong),
+    color-mix(in srgb, var(--okt-accent-strong) 70%, #0f172a)
+  );
+  box-shadow: 0 0 0 3px var(--okt-accent-soft), var(--okt-shadow-sm);
+}
+
+html.okt-theme .collapsedTimer-stop {
+  border-radius: 5px;
+}
+
+/* ── Columns & swimlanes ───────────────────────────────────────────────── */
+
+html.okt-theme .columnHeader,
+html.okt-theme .board-swimlane-topHeader {
+  border-top-color: transparent;
+  box-shadow: inset 0 -1px 0 var(--okt-line);
+}
+
+html.okt-theme .columnHeader-name {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+html.okt-theme .columnHeader-countAndLimit {
+  background: var(--okt-chip);
+  border-radius: 999px;
+  color: var(--okt-text-3);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  margin-left: 8px;
+  padding: 1px 8px;
+}
+
+html.okt-theme .columnHeader--limitWarning .columnHeader-countAndLimit {
+  background: color-mix(in srgb, var(--okt-danger) 14%, transparent);
+  color: var(--okt-danger);
+}
+
+html.okt-theme .board-swimlane-name {
+  letter-spacing: -0.01em;
+}
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+
+html.okt-theme .task {
+  background: color-mix(
+    in srgb,
+    var(--okt-task, #94a3b8) var(--okt-tint),
+    var(--okt-card)
+  );
+  border: 1px solid var(--okt-line);
+  border-left: 4px solid var(--okt-task, #94a3b8);
+  border-radius: var(--okt-radius);
+  box-shadow: var(--okt-shadow-sm);
+  color: var(--okt-text);
+  margin: 8px 8px 10px;
+  padding: 8px 10px 0;
+  transition:
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+
+html.okt-theme .task:hover {
+  border-color: color-mix(in srgb, var(--okt-task, #94a3b8) 45%, var(--okt-line));
+  border-left-color: var(--okt-task, #94a3b8);
+  box-shadow: var(--okt-shadow-md);
+}
+
+html.okt-theme .task-name {
+  color: var(--okt-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  margin-bottom: 6px;
+}
+
+html.okt-theme .body--largeTaskName .task-name {
+  font-size: 14px;
+}
+
+html.okt-theme .task-time,
+html.okt-theme .task-addedToColumn,
+html.okt-theme .task-createdDate,
+html.okt-theme .task-customField,
+html.okt-theme .task-dueDates,
+html.okt-theme .task-subTaskDueDate {
+  color: var(--okt-text-3);
+}
+
+/* Dashed colored separators → quiet hairlines. */
+html.okt-theme .task .task-labels,
+html.okt-theme .task .subTasks,
+html.okt-theme .task .task-addedToColumn,
+html.okt-theme .task .task-createdDate,
+html.okt-theme .task .task-customField,
+html.okt-theme .task .task-dueDates {
+  border-top: 1px solid var(--okt-hairline);
+}
+
+html.okt-theme .task .task-label {
+  background-color: var(--okt-chip);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--okt-chip-text);
+  font-weight: 500;
+  height: 20px;
+  padding: 4px 8px 3px;
+}
+
+html.okt-theme .task .task-labelPinned {
+  padding-left: 18px;
+}
+
+html.okt-theme .task-avatar {
+  box-shadow: 0 0 0 2px var(--okt-card);
+}
+
+html.okt-theme .task-dueDatePassed {
+  color: var(--okt-danger);
+  font-weight: 600;
+}
+
+html.okt-theme .task--selected {
+  box-shadow: 0 0 0 2px var(--okt-ring), var(--okt-shadow-md);
+}
+
+/* Task selected in the timer: accent ring instead of the dashed frame. */
+html.okt-theme .task--selectedByTimer.task {
+  border-color: var(--okt-line);
+  border-left-color: var(--okt-task, #94a3b8);
+  border-radius: var(--okt-radius);
+  box-shadow: 0 0 0 2px var(--okt-accent), 0 0 0 6px var(--okt-accent-soft),
+    var(--okt-shadow-md);
+}
+
+html.okt-theme .task--selectedByTimer::before,
+html.okt-theme .task--selectedByTimer::after {
+  display: none;
+}
+
+html.okt-theme .task-groupLabel {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Compact density */
+html.okt-theme[data-okt-density='compact'] .task {
+  margin: 6px 6px 7px;
+  padding: 6px 8px 0;
+}
+
+html.okt-theme[data-okt-density='compact'] .task-name {
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+html.okt-theme[data-okt-density='compact'] .task .task-label {
+  height: 18px;
+  margin-top: 2px;
+  margin-bottom: 2px;
+  padding: 3px 7px 2px;
+}
+
+/* ── Scrollbars ────────────────────────────────────────────────────────── */
+
+html.okt-theme .taskList::-webkit-scrollbar {
+  width: 6px;
+}
+
+html.okt-theme .taskList::-webkit-scrollbar-thumb:vertical,
+html.okt-theme #board-wrapper::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+/* ── Context menus ─────────────────────────────────────────────────────── */
+
+html.okt-theme .menu-list {
+  background-color: var(--okt-surface);
+  border: 1px solid var(--okt-line);
+  border-radius: 12px;
+  box-shadow: var(--okt-shadow-lg);
+  color: var(--okt-text);
+  padding: 6px;
+}
+
+html.okt-theme .menu-item {
+  border-radius: 8px;
+  height: 32px;
+  padding-left: 12px;
+}
+
+html.okt-theme .menu-item--marked,
+html.okt-theme .menu-item:hover:not(.menu-item--noHover) {
+  background-color: var(--okt-accent-soft);
+}
+
+html.okt-theme .menu-item-text {
+  font-size: 14px;
+}
+
+html.okt-theme .menu-item--hasSubMenu::after {
+  color: var(--okt-text-3);
+}
+
+html.okt-theme .menu-item--compactSubMenu > .menu-list {
+  padding: 4px;
+}
+
+/* ── Dialogs ───────────────────────────────────────────────────────────── */
+
+html.okt-theme .modalBox {
+  border-radius: 14px;
+}
+
+html.okt-theme :is(.modalDialog, .modalWizard, .popoverDialog) {
+  border-radius: 12px;
+}
+
+html.okt-theme .fullScreenDialog-container {
+  border-color: var(--okt-line);
+  border-radius: 12px;
+}
+
+html.okt-theme :is(.modalDialog-overlay, .fullScreenDialog-overlay) {
+  background-color: #0f172a;
+  opacity: 0.4;
+}
+
+/* ── Dark mode: icons & light-only widgets ─────────────────────────────── */
+
+/* KanbanFlow's icons are dark background-images: invert them on dark
+   surfaces (hue-rotate keeps colored icons roughly on hue). White variants
+   and the timer pill (already dark) are left alone. */
+html.okt-theme[data-okt-theme-mode='dark']
+  :is(.board-table, .boardHeader)
+  :is([class*='icons-'], .task-icon):not([class*='-white']):not(
+    .collapsedTimer *
+  ),
+html.okt-theme[data-okt-theme-mode='dark'] .menu-item-icon {
+  filter: invert(0.85) hue-rotate(180deg);
+}
+
+html.okt-theme[data-okt-theme-mode='dark'] .menu-item--hasSubMenu::after {
+  color: var(--okt-text-3);
+}
+
+/* Generic KanbanFlow modals (settings, reports, confirmations…) have
+   hundreds of hard-coded light colors: render them dark with an inversion
+   filter, then re-invert media so photos and avatars keep their real colors.
+   The task dialog is styled natively instead (taskDialog.css). */
+html.okt-theme[data-okt-theme-mode='dark']
+  :is(
+    .modalDialog,
+    .modalWizard,
+    .modalBox,
+    .popoverDialog,
+    .fullScreenDialog-container
+  ) {
+  color-scheme: light;
+  filter: invert(0.9) hue-rotate(180deg);
+}
+
+html.okt-theme[data-okt-theme-mode='dark']
+  :is(
+    .modalDialog,
+    .modalWizard,
+    .modalBox,
+    .popoverDialog,
+    .fullScreenDialog-container
+  )
+  :is(
+    .modalDialog,
+    .modalWizard,
+    .modalBox,
+    .popoverDialog,
+    .fullScreenDialog-container
+  ) {
+  filter: none;
+}
+
+html.okt-theme[data-okt-theme-mode='dark']
+  :is(
+    .modalDialog,
+    .modalWizard,
+    .modalBox,
+    .popoverDialog,
+    .fullScreenDialog-container
+  )
+  :is(
+    img,
+    video,
+    canvas,
+    iframe,
+    [class*='avatarimg_'],
+    [class*='avatar_initials'],
+    [class*='img_avatars']
+  ) {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* Board Timer buttons (OpoKanbanTools) on dark cards. */
+html.okt-theme[data-okt-theme-mode='dark']
+  .okt-board-timer:not(.okt-board-timer--running):not(.okt-board-timer--error) {
+  background: var(--okt-surface);
+  border-color: var(--okt-line);
+  color: var(--okt-text-2);
+}

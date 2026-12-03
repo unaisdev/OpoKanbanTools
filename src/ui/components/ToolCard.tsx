@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { accentStrong, normalizeHex } from '@/src/core/color';
 import type { SettingsField, ToolDefinition, ToolRuntimeState } from '@/src/core/types';
 import { Toggle } from './Toggle';
 import styles from './ToolCard.module.css';
@@ -10,6 +11,135 @@ type Props = {
   onConfigChange: (config: Record<string, unknown>) => void;
   busy?: boolean;
 };
+
+/**
+ * Color field: preset swatches + free picker (native color input) + hex box.
+ * The native picker fires `input` continuously while dragging; we only
+ * preview locally and persist on `change` (picker closed / value committed),
+ * so the board is not re-themed on every mouse move.
+ */
+function ColorField({
+  field,
+  value,
+  disabled,
+  onChange,
+}: {
+  field: SettingsField;
+  value: unknown;
+  disabled?: boolean;
+  onChange: (next: string) => void;
+}) {
+  const fallback = normalizeHex(field.defaultValue) ?? '#6366f1';
+  const committed = normalizeHex(value) ?? fallback;
+  const [draft, setDraft] = useState(committed);
+  const [hexText, setHexText] = useState(committed);
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  useEffect(() => {
+    setDraft(committed);
+    setHexText(committed);
+  }, [committed]);
+
+  const commit = (next: string) => {
+    const hex = normalizeHex(next);
+    if (!hex) {
+      setHexText(draft);
+      return;
+    }
+    setDraft(hex);
+    setHexText(hex);
+    if (hex !== committed) onChangeRef.current(hex);
+  };
+
+  useEffect(() => {
+    const el = pickerRef.current;
+    if (!el) return;
+    const handleChange = () => commit(el.value);
+    el.addEventListener('change', handleChange);
+    return () => el.removeEventListener('change', handleChange);
+  });
+
+  const presets = field.options ?? [];
+  const isPreset = presets.some((opt) => normalizeHex(opt.value) === draft);
+  const presetLabel = presets.find((opt) => normalizeHex(opt.value) === draft)
+    ?.label;
+
+  return (
+    <div className={styles.field}>
+      <span className={styles.fieldLabel}>{field.label}</span>
+      {field.description ? (
+        <span className={styles.fieldHint}>{field.description}</span>
+      ) : null}
+      <div className={styles.colorRow} role="radiogroup" aria-label={field.label}>
+        {presets.map((opt) => {
+          const hex = normalizeHex(opt.value) ?? opt.value;
+          const selected = hex === draft;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-label={opt.label}
+              title={opt.label}
+              disabled={disabled}
+              className={styles.swatch}
+              data-selected={selected || undefined}
+              style={{ background: hex }}
+              onClick={() => commit(hex)}
+            />
+          );
+        })}
+        <label
+          className={styles.swatch}
+          data-custom
+          data-selected={!isPreset || undefined}
+          title="Color personalizado"
+          style={!isPreset ? { background: draft } : undefined}
+        >
+          <input
+            ref={pickerRef}
+            type="color"
+            className={styles.colorInput}
+            value={draft}
+            disabled={disabled}
+            aria-label="Color personalizado"
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setHexText(e.target.value);
+            }}
+          />
+          {isPreset ? <span className={styles.swatchPlus}>+</span> : null}
+        </label>
+      </div>
+      <div className={styles.colorMeta}>
+        <input
+          className={`${styles.control} ${styles.hexInput}`}
+          type="text"
+          spellCheck={false}
+          maxLength={7}
+          disabled={disabled}
+          value={hexText}
+          aria-label="Código hexadecimal"
+          onChange={(e) => setHexText(e.target.value)}
+          onBlur={() => commit(hexText)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commit(hexText);
+            if (e.key === 'Escape') setHexText(draft);
+          }}
+        />
+        <span
+          className={styles.colorPreview}
+          style={{ background: accentStrong(draft) }}
+        >
+          {presetLabel ?? 'Personalizado'}
+        </span>
+      </div>
+    </div>
+  );
+}
 
 function FieldControl({
   field,
@@ -29,6 +159,17 @@ function FieldControl({
         checked={Boolean(value ?? field.defaultValue ?? false)}
         disabled={disabled}
         onChange={(next) => onChange(next)}
+      />
+    );
+  }
+
+  if (field.type === 'color') {
+    return (
+      <ColorField
+        field={field}
+        value={value}
+        disabled={disabled}
+        onChange={onChange}
       />
     );
   }
@@ -84,6 +225,11 @@ function configSummary(
     const raw = config[field.key] ?? field.defaultValue;
     if (field.type === 'boolean') {
       return `${field.label}: ${raw ? 'on' : 'off'}`;
+    }
+    if (field.type === 'color') {
+      const hex = normalizeHex(raw);
+      const opt = field.options?.find((o) => normalizeHex(o.value) === hex);
+      return `${field.label}: ${opt?.label ?? hex ?? '—'}`;
     }
     if (field.type === 'select') {
       const opt = field.options?.find((o) => o.value === String(raw ?? ''));
