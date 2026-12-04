@@ -58,6 +58,14 @@ registerTool({
       defaultValue: false,
     },
     {
+      key: 'columnCards',
+      label: 'Columnas en tarjetas',
+      description:
+        'Cada columna como un panel redondeado separado de las demás, al estilo Trello (con swimlanes, una línea fina separa cada una).',
+      type: 'boolean',
+      defaultValue: true,
+    },
+    {
       key: 'commentCards',
       label: 'Comentarios en tarjetas',
       description:

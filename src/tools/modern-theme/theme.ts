@@ -55,6 +55,8 @@ export type ThemeOptions = {
   compact: boolean;
   /** Task comments as cards (whole comment in one card, own ones marked). */
   commentCards: boolean;
+  /** Board columns as rounded panels with gaps between them (Trello-like). */
+  columnCards: boolean;
 };
 
 const ROOT_CLASS = 'okt-theme';
@@ -78,6 +80,7 @@ export function parseThemeOptions(
     accent,
     compact: config.compact === true,
     commentCards: config.commentCards !== false,
+    columnCards: config.columnCards !== false,
   };
 }
 
@@ -106,6 +109,7 @@ export function mountModernTheme(options: ThemeOptions): () => void {
   root.classList.add(ROOT_CLASS);
   root.dataset.oktDensity = options.compact ? 'compact' : 'comfortable';
   root.dataset.oktPalette = options.palette;
+  if (options.columnCards) root.dataset.oktColumns = 'cards';
   // Inline on <html> so they win over the stylesheet defaults. The strong
   // variant is darkened until white text on it stays readable (header, timer).
   root.style.setProperty('--okt-accent', options.accent);
@@ -126,6 +130,7 @@ export function mountModernTheme(options: ThemeOptions): () => void {
     delete root.dataset.oktThemeMode;
     delete root.dataset.oktDensity;
     delete root.dataset.oktPalette;
+    delete root.dataset.oktColumns;
   };
 }
 
