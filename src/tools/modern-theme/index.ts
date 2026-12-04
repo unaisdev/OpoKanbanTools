@@ -57,6 +57,14 @@ registerTool({
       type: 'boolean',
       defaultValue: false,
     },
+    {
+      key: 'commentCards',
+      label: 'Comentarios en tarjetas',
+      description:
+        'Cada comentario de la tarea en una tarjeta (autor, fecha y texto juntos); los tuyos marcados con el color de acento.',
+      type: 'boolean',
+      defaultValue: true,
+    },
   ],
   mountBoard: ({ config }) => mountModernTheme(parseThemeOptions(config)),
 });
