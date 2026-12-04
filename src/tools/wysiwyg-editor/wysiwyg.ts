@@ -84,6 +84,16 @@ type Command = {
 const svg = (body: string) =>
   `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
+const TABLE_ICONS = {
+  rowAbove: svg('<rect x="3" y="12" width="18" height="9" rx="1.5"/><path d="M3 16.5h18"/><path d="M12 3v6"/><path d="M9 6h6"/>'),
+  rowBelow: svg('<rect x="3" y="3" width="18" height="9" rx="1.5"/><path d="M3 7.5h18"/><path d="M12 15v6"/><path d="M9 18h6"/>'),
+  colLeft: svg('<rect x="12" y="3" width="9" height="18" rx="1.5"/><path d="M16.5 3v18"/><path d="M3 12h6"/><path d="M6 9v6"/>'),
+  colRight: svg('<rect x="3" y="3" width="9" height="18" rx="1.5"/><path d="M7.5 3v18"/><path d="M15 12h6"/><path d="M18 9v6"/>'),
+  rowDelete: svg('<rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="m9.5 10 5 4"/><path d="m14.5 10-5 4"/>'),
+  colDelete: svg('<rect x="8" y="3" width="8" height="18" rx="1.5"/><path d="m10 9.5 4 5"/><path d="m14 9.5-4 5"/>'),
+  tableDelete: svg('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>'),
+};
+
 const ICONS = {
   bold: svg('<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7z"/><path d="M7 12h7a3.5 3.5 0 0 1 0 7H7z"/>'),
   italic: svg('<path d="M19 4h-9"/><path d="M14 20H5"/><path d="M15 4 9 20"/>'),
@@ -252,10 +262,6 @@ class VisualEditor {
     }
 
     this.tableTools = this.buildTableTools();
-    this.toolbar.insertBefore(
-      this.tableTools,
-      this.toolbar.querySelector('.okt-wysiwyg__btn--end'),
-    );
 
     this.panel.append(
       this.toolbar,
@@ -264,6 +270,7 @@ class VisualEditor {
       this.hint,
       this.status,
       this.bubble,
+      this.tableTools,
       this.menu.el,
     );
     this.bindEvents();
@@ -293,45 +300,141 @@ class VisualEditor {
     return btn;
   }
 
+  /** Floating menu above the table the caret is in. */
   private buildTableTools(): HTMLElement {
-    const tools = document.createElement('span');
-    tools.className = 'okt-wysiwyg__tableTools';
+    const tools = document.createElement('div');
+    tools.className = 'okt-wysiwyg__tableMenu';
+    tools.setAttribute('role', 'toolbar');
+    tools.setAttribute('aria-label', 'Tabla');
     tools.hidden = true;
-    const actions: Array<[string, string, (cell: HTMLTableCellElement) => HTMLElement | null | void]> = [
-      ['+ Fila', 'Añadir fila debajo', (cell) => addRow(cell).cells[cell.cellIndex] ?? null],
-      ['+ Columna', 'Añadir columna a la derecha', (cell) => {
-        addColumn(cell);
-        return cell.nextElementSibling as HTMLElement | null;
-      }],
-      ['− Fila', 'Quitar fila', (cell) => deleteRow(cell)],
-      ['− Columna', 'Quitar columna', (cell) => deleteColumn(cell)],
-      ['Quitar tabla', 'Eliminar la tabla', (cell) => {
-        const table = cell.closest('table');
-        const next = table?.nextElementSibling as HTMLElement | null;
-        table?.remove();
-        return next;
-      }],
+    // Keep the caret in the cell while clicking.
+    tools.addEventListener('mousedown', (e) => e.preventDefault());
+
+    type Action = {
+      icon: string;
+      title: string;
+      danger?: boolean;
+      run: (cell: HTMLTableCellElement) => HTMLElement | null;
+    };
+    const groups: Action[][] = [
+      [
+        {
+          icon: TABLE_ICONS.rowAbove,
+          title: 'Insertar fila encima',
+          run: (cell) => addRow(cell, false).cells[cell.cellIndex] ?? null,
+        },
+        {
+          icon: TABLE_ICONS.rowBelow,
+          title: 'Insertar fila debajo',
+          run: (cell) => addRow(cell, true).cells[cell.cellIndex] ?? null,
+        },
+        {
+          icon: TABLE_ICONS.colLeft,
+          title: 'Insertar columna a la izquierda',
+          run: (cell) => {
+            addColumn(cell, false);
+            return cell.previousElementSibling as HTMLElement | null;
+          },
+        },
+        {
+          icon: TABLE_ICONS.colRight,
+          title: 'Insertar columna a la derecha',
+          run: (cell) => {
+            addColumn(cell, true);
+            return cell.nextElementSibling as HTMLElement | null;
+          },
+        },
+      ],
+      [
+        {
+          icon: TABLE_ICONS.rowDelete,
+          title: 'Quitar fila',
+          run: (cell) => {
+            const next = deleteRow(cell);
+            if (!next) this.showHint('La fila de títulos no se puede quitar (quita la tabla entera).');
+            return next ?? cell;
+          },
+        },
+        {
+          icon: TABLE_ICONS.colDelete,
+          title: 'Quitar columna',
+          run: (cell) => {
+            const next = deleteColumn(cell);
+            if (!next) this.showHint('La tabla necesita al menos una columna.');
+            return next ?? cell;
+          },
+        },
+      ],
+      [
+        {
+          icon: TABLE_ICONS.tableDelete,
+          title: 'Quitar tabla',
+          danger: true,
+          run: (cell) => {
+            const table = cell.closest('table');
+            const next = (table?.nextElementSibling ?? table?.previousElementSibling) as HTMLElement | null;
+            table?.remove();
+            return next;
+          },
+        },
+      ],
     ];
-    for (const [label, title, run] of actions) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'okt-wysiwyg__btn okt-wysiwyg__btn--text';
-      btn.textContent = label;
-      btn.title = title;
-      btn.addEventListener('mousedown', (e) => e.preventDefault());
-      btn.addEventListener('click', () => {
-        const cell = this.closest('td, th') as HTMLTableCellElement | null;
-        if (!cell) return;
-        this.content.focus();
-        const target = run(cell);
-        if (target) this.caretIn(target, true);
-        else if (!this.content.firstChild) this.content.innerHTML = '<p><br></p>';
-        this.scheduleSync();
-        this.updateButtons();
-      });
-      tools.appendChild(btn);
-    }
+
+    groups.forEach((group, i) => {
+      if (i > 0) {
+        const sep = document.createElement('span');
+        sep.className = 'okt-wysiwyg__sep';
+        tools.appendChild(sep);
+      }
+      for (const action of group) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `okt-wysiwyg__btn${action.danger ? ' okt-wysiwyg__btn--danger' : ''}`;
+        btn.innerHTML = action.icon;
+        btn.title = action.title;
+        btn.setAttribute('aria-label', action.title);
+        btn.addEventListener('click', () => {
+          const cell = this.closest('td, th') as HTMLTableCellElement | null;
+          if (!cell) return;
+          this.content.focus();
+          const target = action.run(cell);
+          if (target?.isConnected) this.caretIn(target, true);
+          if (!this.content.firstChild) this.content.innerHTML = '<p><br></p>';
+          this.scheduleSync();
+          this.updateButtons();
+        });
+        tools.appendChild(btn);
+      }
+    });
     return tools;
+  }
+
+  /** Shows the table menu above the table holding the caret (or hides it). */
+  private updateTableMenu(): void {
+    const table = this.active ? this.closest('table') : null;
+    for (const t of this.content.querySelectorAll('table.okt-table-active')) {
+      if (t !== table) t.classList.remove('okt-table-active');
+    }
+    if (!table) {
+      this.tableTools.hidden = true;
+      return;
+    }
+    table.classList.add('okt-table-active');
+    this.tableTools.hidden = false;
+    const panel = this.panel.getBoundingClientRect();
+    const content = this.content.getBoundingClientRect();
+    const rect = table.getBoundingClientRect();
+    const height = this.tableTools.offsetHeight;
+    // Above the table; pinned to the top of the visible area when the
+    // table's top edge is scrolled out of view.
+    let top = rect.top - height - 6;
+    if (top < content.top + 2) top = Math.min(content.top + 2, rect.bottom - height);
+    const left = Math.max(
+      panel.left + 4,
+      Math.min(rect.left, panel.right - this.tableTools.offsetWidth - 4),
+    );
+    this.tableTools.style.top = `${Math.round(top - panel.top)}px`;
+    this.tableTools.style.left = `${Math.round(left - panel.left)}px`;
   }
 
   // ── Placement ────────────────────────────────────────────────────────
@@ -416,6 +519,7 @@ class VisualEditor {
     this.hideLinkForm(false);
     this.closeMenu();
     this.bubble.hidden = true;
+    this.tableTools.hidden = true;
     if (document.fullscreenElement === this.panel) void document.exitFullscreen();
     this.editor.classList.remove(ON_CLASS);
     this.tab.classList.remove(TAB_SELECTED);
@@ -564,10 +668,16 @@ class VisualEditor {
       // Clicking the menu / toolbar keeps the focus (mousedown is prevented).
       this.closeMenu();
       this.bubble.hidden = true;
+      this.tableTools.hidden = true;
+      for (const t of this.content.querySelectorAll('table.okt-table-active')) {
+        t.classList.remove('okt-table-active');
+      }
     });
+    this.on(this.content, 'focus', () => this.updateTableMenu());
     this.on(this.content, 'scroll', () => {
       this.closeMenu();
       this.bubble.hidden = true;
+      this.updateTableMenu();
     });
     this.on(document, 'fullscreenchange', () => {
       const on = document.fullscreenElement === this.panel;
@@ -1357,7 +1467,7 @@ class VisualEditor {
       btn.innerHTML = full ? ICONS.collapse : ICONS.expand;
       btn.title = full ? 'Salir de pantalla completa (Esc)' : 'Pantalla completa';
     }
-    this.tableTools.hidden = !this.closest('td, th');
+    this.updateTableMenu();
   }
 
   /** Markdown shortcuts while typing: `- `, `1. `, `# `, `> `, ``` ``` ```. */

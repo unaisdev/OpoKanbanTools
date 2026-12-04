@@ -44,27 +44,6 @@
   margin-left: auto;
 }
 
-.okt-wysiwyg__btn--text {
-  padding: 0 7px;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.okt-wysiwyg__tableTools {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: 4px;
-  padding-left: 6px;
-  border-left: 1px solid var(--okt-hairline, rgba(127, 127, 127, 0.3));
-}
-
-.okt-wysiwyg__tableTools[hidden] {
-  display: none;
-}
-
 .okt-wysiwyg__btn {
   display: inline-flex;
   align-items: center;
@@ -336,7 +315,8 @@ li:has(> p:first-child > .okt-task-box > .okt-task-check:checked) {
 /* ── Floating: `/` menu and selection toolbar ───────────────────────── */
 
 .okt-wysiwyg__menu,
-.okt-wysiwyg__bubble {
+.okt-wysiwyg__bubble,
+.okt-wysiwyg__tableMenu {
   position: absolute;
   z-index: 30;
   border: 1px solid var(--okt-line, rgba(127, 127, 127, 0.3));
@@ -349,13 +329,15 @@ li:has(> p:first-child > .okt-task-box > .okt-task-check:checked) {
 }
 
 html[data-okt-theme-mode='dark'] .okt-wysiwyg__menu,
-html[data-okt-theme-mode='dark'] .okt-wysiwyg__bubble {
+html[data-okt-theme-mode='dark'] .okt-wysiwyg__bubble,
+html[data-okt-theme-mode='dark'] .okt-wysiwyg__tableMenu {
   background: var(--okt-card, #1e2230);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
 }
 
 .okt-wysiwyg__menu[hidden],
-.okt-wysiwyg__bubble[hidden] {
+.okt-wysiwyg__bubble[hidden],
+.okt-wysiwyg__tableMenu[hidden] {
   display: none;
 }
 
@@ -410,10 +392,29 @@ html[data-okt-theme-mode='dark'] .okt-wysiwyg__bubble {
   display: none;
 }
 
-.okt-wysiwyg__bubble {
+.okt-wysiwyg__bubble,
+.okt-wysiwyg__tableMenu {
   display: flex;
+  align-items: center;
   gap: 2px;
   padding: 3px;
+}
+
+.okt-wysiwyg__tableMenu {
+  z-index: 25;
+}
+
+.okt-wysiwyg__btn--danger:hover,
+.okt-wysiwyg__btn--danger:focus-visible {
+  color: #dc2626;
+  background: color-mix(in srgb, #dc2626 12%, transparent);
+}
+
+/* Table being edited. */
+.okt-wysiwyg__content table.okt-table-active {
+  outline: 2px solid color-mix(in srgb, var(--okt-accent, #6366f1) 35%, transparent);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 /* ── Draft banner ───────────────────────────────────────────────────── */
