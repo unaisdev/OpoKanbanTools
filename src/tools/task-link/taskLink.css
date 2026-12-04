@@ -1,0 +1,53 @@
+/* OpoKanbanTools — Copiar enlace (button next to the open task's X). */
+
+.okt-task-link[data-okt-state='busy'] {
+  opacity: 0.25;
+  cursor: progress;
+}
+
+.okt-task-link[data-okt-state='done'] {
+  color: #16a34a;
+  opacity: 1;
+}
+
+.okt-task-link[data-okt-state='error'] {
+  color: #dc2626;
+  opacity: 1;
+}
+
+/* "Enlace copiado" label under the button. */
+.okt-task-link[data-okt-toast]::after {
+  content: attr(data-okt-toast);
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: okt-task-link-toast 0.15s ease;
+}
+
+html[data-okt-theme-mode='dark'] .okt-task-link[data-okt-toast]::after {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+@keyframes okt-task-link-toast {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -3px);
+  }
+}
+
+/* The native "More" menu and "Task URL" popover are opened invisibly. */
+html.okt-quiet-task-link .menu-wrapper,
+html.okt-quiet-task-link .popoverDialog-wrapper:has(.taskLinkDialog) {
+  opacity: 0 !important;
+}
