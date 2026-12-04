@@ -167,6 +167,7 @@ Opt-in board tools (disabled by default, enable them in Options). They only deco
 
 - **Progreso de tiempo** (`time-progress`): thin bar on the bottom edge of every card with an estimate, from KanbanFlow's `2h 56m / 4h` time chip. Accent color below the warning threshold (70 / 80 / 90 %), amber from it, red over the estimate (the time chip turns red too). Tooltip with % and time left / exceeded
 - **Colores de etiquetas** (`label-colors`): labels colored by prefix (`tp:us` and `tp:bug` share a color, `pr:app` / `pr:aula` another), on cards and in the opened task. Stable automatic color per prefix or custom `prefijo=#color` pairs; numeric labels (`22`, `23`…) can be shown as neutral sprint tags (`S22`)
+- **Tareas estancadas** (`stale-tasks`): `Nd` badge (amber / red) on cards that have been in the same column for too long. Thresholds and columns configurable (empty = all but the first and last column); counts business days by default. Age comes from KanbanFlow's *Added to column* line when shown, else from the board data embedded in the page, else from when the card was first seen in its new column (moves after page load)
 
 Shared infrastructure in `src/inject/`:
 
