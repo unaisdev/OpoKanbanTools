@@ -28,12 +28,19 @@ export type OktPrStatusRequest = {
   payload?: Record<string, unknown>;
 };
 
+export type OktNativeRequest = {
+  type: 'NATIVE';
+  action: string;
+  payload?: Record<string, unknown>;
+};
+
 export type OktRequest =
   | OktSettingsRequest
   | OktUpdateRequest
   | OktCiBuildRequest
   | OktSentryRequest
-  | OktPrStatusRequest;
+  | OktPrStatusRequest
+  | OktNativeRequest;
 
 export type OktEvent = {
   type: 'SETTINGS_UPDATED';
@@ -93,7 +100,8 @@ export function isOktRequest(value: unknown): value is OktRequest {
     type === 'CHECK_UPDATE' ||
     type === 'CI_BUILD' ||
     type === 'SENTRY' ||
-    type === 'PR_STATUS'
+    type === 'PR_STATUS' ||
+    type === 'NATIVE'
   );
 }
 
@@ -104,6 +112,7 @@ export function isSettingsRequest(
     value.type !== 'CI_BUILD' &&
     value.type !== 'SENTRY' &&
     value.type !== 'PR_STATUS' &&
+    value.type !== 'NATIVE' &&
     value.type !== 'CHECK_UPDATE'
   );
 }

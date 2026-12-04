@@ -187,6 +187,18 @@ Shared infrastructure in `src/inject/`:
 - `domWatcher.ts`: one `MutationObserver` for every board tool (`watchElements(selector, cb)`, batched per animation frame, ignores OpoKanbanTools' own `data-okt` nodes), plus the shared card badge row and style helpers
 - `boardData.ts`: parses the `kf_board.bootstrap({...})` data KanbanFlow embeds in the board page (columns, users, custom fields, `columnAddTimestamp` per task). It is a snapshot from page load: tools prefer the live DOM and only use it as a complement
 
+## Abrir en Herdr (`herdr-task`)
+
+Side-rail button in the opened task (disabled by default) that starts Claude on **this machine** inside [Herdr](https://herdr.dev) and runs the `/herdr-task` skill with the task's URL (worktree, local files, dependencies, Metro and agent for that task). The dialog shows the task and asks for confirmation; Claude then runs interactively in a new Herdr tab, so the skill's questions (branch name, Metro…) are answered there.
+
+A browser extension cannot start local programs, so it goes through a small **native messaging host** (`native-host/okt_herdr_host.py`):
+
+1. Copy the extension ID from `chrome://extensions` (the dialog shows the exact command).
+2. From the OpoKanbanTools folder run `./native-host/install.sh <extension-id>` (add `brave`, `edge`, `arc`, `chrome-beta` or `chromium` for another browser). It copies the host to `~/.local/share/opokanbantools/` with absolute `python3` / `herdr` paths and registers `com.opokanbantools.herdr` for that extension ID only.
+3. Reload the extension.
+
+What the host does: finds the Herdr workspace of the main checkout (Option **Checkout principal del repo**, default `~/Workspace/react-web-app`; creates one if missing), opens a new tab there, `herdr agent start kf-<id> --kind claude`, then submits `/herdr-task https://kanbanflow.com/t/<id>`. It only accepts an alphanumeric task ID and a path to a git checkout; commands are run without a shell. Needs Herdr running and the `herdr-task` skill installed for Claude.
+
 ## Adding another tool later
 
 1. Create `src/tools/<id>/` with `index.ts` + modal component

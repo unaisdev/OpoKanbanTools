@@ -6,7 +6,7 @@ export default defineConfig({
     name: 'OpoKanbanTools',
     description:
       'Connect KanbanFlow tasks with GitHub, Sentry and other tools via action bubbles. (Beta)',
-    permissions: ['storage', 'declarativeNetRequestWithHostAccess'],
+    permissions: ['storage', 'declarativeNetRequestWithHostAccess', 'nativeMessaging'],
     host_permissions: [
       'https://kanbanflow.com/*',
       'https://*.kanbanflow.com/*',

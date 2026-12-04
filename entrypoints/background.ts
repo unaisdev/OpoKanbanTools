@@ -20,6 +20,7 @@ import {
   GitHubError,
   handleCiBuildAction,
 } from '@/src/tools/ci-build/githubApi';
+import { handleNativeAction } from '@/src/tools/herdr-task/nativeHost';
 import { handlePrStatusAction } from '@/src/tools/pr-status/prApi';
 import {
   SentryError,
@@ -126,7 +127,9 @@ export default defineBackground(() => {
               ? await handleSentryAction(message.action, payload)
               : message.type === 'PR_STATUS'
                 ? await handlePrStatusAction(message.action, payload)
-                : await handleCiBuildAction(message.action, payload);
+                : message.type === 'NATIVE'
+                  ? await handleNativeAction(message.action, payload)
+                  : await handleCiBuildAction(message.action, payload);
           const response: OktResponse = { ok: true, data };
           sendResponse(response);
           return;

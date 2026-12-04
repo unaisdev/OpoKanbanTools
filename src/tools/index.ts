@@ -9,4 +9,5 @@ import './focus-mode';
 import './pr-status';
 import './compact-done';
 import './task-expand';
+import './herdr-task';
 import './wysiwyg-editor';
