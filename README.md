@@ -166,6 +166,7 @@ Modern restyle of KanbanFlow, toggled from Options (disabled by default). No cre
 Opt-in board tools (disabled by default, enable them in Options). They only decorate the board, work with or without **Tema moderno** (they use its tokens when present) and clean up completely when disabled.
 
 - **Progreso de tiempo** (`time-progress`): thin bar on the bottom edge of every card with an estimate, from KanbanFlow's `2h 56m / 4h` time chip. Accent color below the warning threshold (70 / 80 / 90 %), amber from it, red over the estimate (the time chip turns red too). Tooltip with % and time left / exceeded
+- **Colores de etiquetas** (`label-colors`): labels colored by prefix (`tp:us` and `tp:bug` share a color, `pr:app` / `pr:aula` another), on cards and in the opened task. Stable automatic color per prefix or custom `prefijo=#color` pairs; numeric labels (`22`, `23`…) can be shown as neutral sprint tags (`S22`)
 
 Shared infrastructure in `src/inject/`:
 

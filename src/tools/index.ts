@@ -3,3 +3,4 @@ import './sentry-resolve';
 import './board-timer';
 import './modern-theme';
 import './time-progress';
+import './label-colors';

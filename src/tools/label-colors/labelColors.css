@@ -1,0 +1,33 @@
+/* OpoKanbanTools — Colores de etiquetas (by prefix). */
+
+.task-label[data-okt-label],
+.taskDetails-labels-item[data-okt-label] {
+  background: color-mix(
+    in srgb,
+    var(--okt-label-c) 16%,
+    var(--okt-card, #ffffff)
+  ) !important;
+  color: color-mix(
+    in srgb,
+    var(--okt-label-c) 72%,
+    var(--okt-text, #111827)
+  ) !important;
+  border: 1px solid
+    color-mix(in srgb, var(--okt-label-c) 38%, transparent) !important;
+  font-weight: 500;
+}
+
+/* Sprint numbers: neutral dashed tag with an "S" prefix (S22). */
+.task-label[data-okt-label-kind='sprint'],
+.taskDetails-labels-item[data-okt-label-kind='sprint'] {
+  background: transparent !important;
+  color: var(--okt-text-2, #475569) !important;
+  border: 1px dashed var(--okt-text-3, #94a3b8) !important;
+}
+
+.task-label[data-okt-label-kind='sprint']::before,
+.taskDetails-labels-item[data-okt-label-kind='sprint']::before {
+  content: 'S';
+  margin-right: 1px;
+  opacity: 0.7;
+}
