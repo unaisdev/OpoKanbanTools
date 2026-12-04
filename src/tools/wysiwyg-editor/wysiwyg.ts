@@ -46,6 +46,8 @@ import css from './wysiwyg.css?inline';
 
 const EDITOR_SELECTOR = '.taskDetails-textEditor';
 const TEXTAREA_SELECTOR = 'textarea.taskDetails-textEditorInput';
+/** New-comment editors wrap the textarea for @mention highlighting. */
+const HIGHLIGHT_SELECTOR = '.textHighlight-container';
 const TAB_CLASS = 'taskDetails-textEditorTab';
 const TAB_SELECTED = 'taskDetails-textEditorTab--selected';
 const ON_CLASS = 'okt-wysiwyg-on';
@@ -441,8 +443,16 @@ class VisualEditor {
 
   private textarea(): HTMLTextAreaElement | null {
     return this.editor.querySelector<HTMLTextAreaElement>(
-      `:scope > ${TEXTAREA_SELECTOR}`,
+      `:scope > ${TEXTAREA_SELECTOR}, :scope > ${HIGHLIGHT_SELECTOR} > ${TEXTAREA_SELECTOR}`,
     );
+  }
+
+  /** The textarea, or its @mention highlight wrapper (new comments). */
+  private inputBlock(textarea: HTMLTextAreaElement): HTMLElement {
+    const parent = textarea.parentElement;
+    return parent && parent !== this.editor && parent.matches(HIGHLIGHT_SELECTOR)
+      ? parent
+      : textarea;
   }
 
   private kfTabs(): HTMLButtonElement[] {
@@ -459,8 +469,9 @@ class VisualEditor {
     if (tabs && this.tab.parentElement !== tabs) tabs.prepend(this.tab);
 
     const textarea = this.textarea();
-    if (textarea) {
-      if (textarea.nextElementSibling !== this.panel) textarea.after(this.panel);
+    const block = textarea ? this.inputBlock(textarea) : null;
+    if (block) {
+      if (block.nextElementSibling !== this.panel) block.after(this.panel);
     } else if (!this.panel.isConnected) {
       const bottom = this.editor.querySelector(
         ':scope > .taskDetails-textEditorToolbarBottom',
@@ -468,7 +479,7 @@ class VisualEditor {
       this.editor.insertBefore(this.panel, bottom);
     }
     if (this.banner) {
-      const ref = textarea ?? this.panel;
+      const ref = block ?? this.panel;
       if (ref.isConnected && this.banner.nextElementSibling !== ref) ref.before(this.banner);
     }
   }

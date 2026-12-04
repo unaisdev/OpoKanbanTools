@@ -2,6 +2,7 @@
 
 /* Visual mode: hide KanbanFlow's textarea and its Markdown-only tools. */
 .taskDetails-textEditor.okt-wysiwyg-on > textarea.taskDetails-textEditorInput,
+.taskDetails-textEditor.okt-wysiwyg-on > .textHighlight-container,
 .taskDetails-textEditor.okt-wysiwyg-on .taskDetails-textEditorBoldButton,
 .taskDetails-textEditor.okt-wysiwyg-on .taskDetails-textEditorItalicButton,
 .taskDetails-textEditor.okt-wysiwyg-on .taskDetails-textEditorLinkButton {
