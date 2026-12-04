@@ -8,7 +8,9 @@ export type SettingsFieldType =
   | 'boolean'
   | 'select'
   /** Hex color; `options` are the preset swatches. Stored as `#rrggbb`. */
-  | 'color';
+  | 'color'
+  /** Multi-line text. */
+  | 'textarea';
 
 export type SettingsField = {
   key: string;

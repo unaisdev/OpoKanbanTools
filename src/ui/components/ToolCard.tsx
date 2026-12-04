@@ -197,6 +197,26 @@ function FieldControl({
     );
   }
 
+  if (field.type === 'textarea') {
+    return (
+      <label className={styles.field}>
+        <span className={styles.fieldLabel}>{field.label}</span>
+        {field.description ? (
+          <span className={styles.fieldHint}>{field.description}</span>
+        ) : null}
+        <textarea
+          className={`${styles.control} ${styles.textarea}`}
+          rows={10}
+          spellCheck={false}
+          placeholder={field.placeholder}
+          disabled={disabled}
+          value={String(value ?? field.defaultValue ?? '')}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </label>
+    );
+  }
+
   return (
     <label className={styles.field}>
       <span className={styles.fieldLabel}>{field.label}</span>
@@ -230,6 +250,10 @@ function configSummary(
       const hex = normalizeHex(raw);
       const opt = field.options?.find((o) => normalizeHex(o.value) === hex);
       return `${field.label}: ${opt?.label ?? hex ?? '—'}`;
+    }
+    if (field.type === 'textarea') {
+      const lines = String(raw ?? '').split('\n').filter((l) => l.trim()).length;
+      return `${field.label}: ${lines ? `${lines} líneas` : '—'}`;
     }
     if (field.type === 'select') {
       const opt = field.options?.find((o) => o.value === String(raw ?? ''));
