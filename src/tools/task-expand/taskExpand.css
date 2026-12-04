@@ -1,0 +1,85 @@
+/* OpoKanbanTools — Tarjeta ampliada (wider task dialog). */
+
+.okt-task-expand {
+  position: absolute;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.45;
+  cursor: pointer;
+  outline: 0;
+  transition:
+    background-color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+html.okt-theme .okt-task-expand {
+  border-radius: 10px;
+  color: var(--okt-text, inherit);
+}
+
+.okt-task-expand:hover,
+.okt-task-expand:focus-visible {
+  background-color: rgba(0, 0, 0, 0.08);
+  opacity: 0.8;
+}
+
+html[data-okt-theme-mode='dark'] .okt-task-expand:hover,
+html[data-okt-theme-mode='dark'] .okt-task-expand:focus-visible {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.okt-task-expand[aria-pressed='true'] {
+  opacity: 0.7;
+}
+
+/*
+ * Wider dialog. KanbanFlow's is 600px, centered, with the side buttons and
+ * their labels outside on the right, so leave ~220px on each side.
+ */
+html[data-okt-task-wide] .taskDetails {
+  width: max(600px, min(var(--okt-task-w, 1240px), calc(100vw - 440px)));
+  transition: width 0.18s ease;
+}
+
+html[data-okt-task-wide][data-okt-task-size='wide'] .taskDetails {
+  --okt-task-w: 960px;
+}
+
+html[data-okt-task-wide][data-okt-task-size='max'] .taskDetails {
+  --okt-task-w: 100vw;
+}
+
+html[data-okt-task-wide] .taskDetails-main {
+  padding-left: 40px;
+  padding-right: 40px;
+}
+
+/* Full description: no 250px cut, no fade, no "show more" button. */
+html[data-okt-task-wide][data-okt-task-fulldesc] .taskDetails-description {
+  max-height: none;
+}
+
+html[data-okt-task-wide][data-okt-task-fulldesc]
+  .taskDetails-descriptionWrapper--limited
+  .taskDetails-description::after,
+html[data-okt-task-wide][data-okt-task-fulldesc] .taskDetails-descriptionLimitedBox {
+  display: none;
+}
+
+html[data-okt-task-wide][data-okt-task-fulldesc] .taskDetails-descriptionWrapper--limited {
+  border-bottom: 0;
+  margin-bottom: 15px;
+}
+
+/* More room for the editors too. */
+html[data-okt-task-wide] .okt-wysiwyg__content {
+  max-height: 75vh;
+}

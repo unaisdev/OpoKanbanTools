@@ -8,4 +8,5 @@ import './stale-tasks';
 import './focus-mode';
 import './pr-status';
 import './compact-done';
+import './task-expand';
 import './wysiwyg-editor';
