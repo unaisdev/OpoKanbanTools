@@ -6,3 +6,4 @@ import './time-progress';
 import './label-colors';
 import './stale-tasks';
 import './focus-mode';
+import './pr-status';

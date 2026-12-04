@@ -22,11 +22,18 @@ export type OktSentryRequest = {
   payload?: Record<string, unknown>;
 };
 
+export type OktPrStatusRequest = {
+  type: 'PR_STATUS';
+  action: string;
+  payload?: Record<string, unknown>;
+};
+
 export type OktRequest =
   | OktSettingsRequest
   | OktUpdateRequest
   | OktCiBuildRequest
-  | OktSentryRequest;
+  | OktSentryRequest
+  | OktPrStatusRequest;
 
 export type OktEvent = {
   type: 'SETTINGS_UPDATED';
@@ -85,7 +92,8 @@ export function isOktRequest(value: unknown): value is OktRequest {
     type === 'CLEAR_SECRET' ||
     type === 'CHECK_UPDATE' ||
     type === 'CI_BUILD' ||
-    type === 'SENTRY'
+    type === 'SENTRY' ||
+    type === 'PR_STATUS'
   );
 }
 
@@ -95,6 +103,7 @@ export function isSettingsRequest(
   return (
     value.type !== 'CI_BUILD' &&
     value.type !== 'SENTRY' &&
+    value.type !== 'PR_STATUS' &&
     value.type !== 'CHECK_UPDATE'
   );
 }

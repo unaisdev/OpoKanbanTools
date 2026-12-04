@@ -20,6 +20,7 @@ import {
   GitHubError,
   handleCiBuildAction,
 } from '@/src/tools/ci-build/githubApi';
+import { handlePrStatusAction } from '@/src/tools/pr-status/prApi';
 import {
   SentryError,
   handleSentryAction,
@@ -119,16 +120,13 @@ export default defineBackground(() => {
         }
 
         if (!isSettingsRequest(message)) {
+          const payload = message.payload ?? {};
           const data =
             message.type === 'SENTRY'
-              ? await handleSentryAction(
-                  message.action,
-                  message.payload ?? {},
-                )
-              : await handleCiBuildAction(
-                  message.action,
-                  message.payload ?? {},
-                );
+              ? await handleSentryAction(message.action, payload)
+              : message.type === 'PR_STATUS'
+                ? await handlePrStatusAction(message.action, payload)
+                : await handleCiBuildAction(message.action, payload);
           const response: OktResponse = { ok: true, data };
           sendResponse(response);
           return;
