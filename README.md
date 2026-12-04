@@ -61,7 +61,7 @@ pnpm dev
 1. Open `chrome://extensions`
 2. Enable **Developer mode**
 3. **Load unpacked** → select `.output/chrome-mv3` (WXT prints the path on start)
-4. Open the extension **Options** (or click the toolbar icon)
+4. Click the toolbar icon (compact settings popup; **Abrir en pestaña ↗** or right-click → **Options** opens the full page)
 5. Paste a GitHub token under **Global credentials** (`actions:read` + `actions:write`)
 6. Enable **CI Build** and/or **Sentry Actions**
 7. Open a task with the `pr:app` label on [kanbanflow.com](https://kanbanflow.com) — the CI Build bubble should appear on the side rail
@@ -76,9 +76,10 @@ pnpm zip      # production zip for manual install / Releases
 
 ```
 entrypoints/
-  background.ts           # messaging + storage + open options
+  background.ts           # messaging + storage
   kanbanflow.content.ts   # inject bubbles/modals on KanbanFlow
-  options/                # admin UI
+  options/                # admin UI (full page, opens in a tab)
+  popup/                  # same UI, compact, on toolbar click
 src/
   core/                   # types, registry, storage, messaging
   inject/                 # DOM observer, bubble bar, modal host, task parser

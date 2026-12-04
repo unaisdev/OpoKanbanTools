@@ -15,7 +15,15 @@ import { UpdateBanner } from '@/src/ui/components/UpdateBanner';
 
 const SECRET_KEYS = Object.keys(GLOBAL_SECRET_META) as GlobalSecretKey[];
 
-export default function App() {
+/** `popup`: compact layout for the toolbar popup, with a link to the full page. */
+export type AppVariant = 'page' | 'popup';
+
+function openFullPage() {
+  void browser.runtime.openOptionsPage().then(() => window.close());
+}
+
+export default function App({ variant = 'page' }: { variant?: AppVariant }) {
+  const popup = variant === 'popup';
   const tools = useMemo(() => getAllTools(), []);
   const [settings, setSettings] = useState<PublicSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,18 +58,27 @@ export default function App() {
 
   return (
     <div className="okt-page">
-      <header className="okt-hero">
-        <div className="okt-hero__top">
-          <p className="okt-kicker">KanbanFlow extension · Beta</p>
-          <UpdateBanner />
-        </div>
-        <h1 className="okt-brand">OpoKanbanTools</h1>
-        <p className="okt-lede">
-          Enable tools that appear as action bubbles beside an open task. Store
-          shared credentials once; each tool can reuse them without exposing
-          secrets to the page.
-        </p>
-      </header>
+      {popup ? (
+        <header className="okt-popup-head">
+          <h1 className="okt-brand">OpoKanbanTools</h1>
+          <button type="button" className="okt-popup-open" onClick={openFullPage}>
+            Abrir en pestaña ↗
+          </button>
+        </header>
+      ) : (
+        <header className="okt-hero">
+          <div className="okt-hero__top">
+            <p className="okt-kicker">KanbanFlow extension · Beta</p>
+            <UpdateBanner />
+          </div>
+          <h1 className="okt-brand">OpoKanbanTools</h1>
+          <p className="okt-lede">
+            Enable tools that appear as action bubbles beside an open task. Store
+            shared credentials once; each tool can reuse them without exposing
+            secrets to the page.
+          </p>
+        </header>
+      )}
 
       <div className="okt-stack">
         <Section
@@ -168,10 +185,12 @@ export default function App() {
         </Section>
       </div>
 
-      <footer className="okt-footer">
-        Settings sync to open KanbanFlow tabs automatically. Reload the board if
-        a bubble does not appear after enabling a tool.
-      </footer>
+      {!popup && (
+        <footer className="okt-footer">
+          Settings sync to open KanbanFlow tabs automatically. Reload the board if
+          a bubble does not appear after enabling a tool.
+        </footer>
+      )}
     </div>
   );
 }

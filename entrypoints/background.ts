@@ -103,10 +103,6 @@ export default defineBackground(() => {
 
   void ensureSentryOriginRules();
 
-  browser.action.onClicked.addListener(() => {
-    void browser.runtime.openOptionsPage();
-  });
-
   browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (!isOktRequest(message)) return false;
 

@@ -15,7 +15,8 @@ export default defineConfig({
       'https://sentry.io/*',
       'https://*.sentry.io/*',
     ],
-    // No default_popup → toolbar click opens options via background onClicked.
+    // Toolbar click opens entrypoints/popup (compact settings); the full page
+    // is its "Abrir en pestaña" button or the icon's right-click → Options.
     action: {
       default_title: 'OpoKanbanTools settings',
     },

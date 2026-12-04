@@ -300,3 +300,8 @@
   font-size: 12px;
   font-weight: 600;
 }
+
+/* Toolbar popup (entrypoints/popup): tighter card. */
+:global(html.okt-popup) .root {
+  padding: 12px;
+}
