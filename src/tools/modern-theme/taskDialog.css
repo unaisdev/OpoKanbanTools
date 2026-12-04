@@ -18,14 +18,32 @@ html.okt-theme[data-okt-theme-mode='dark'] {
 
 /* ── Overlay ───────────────────────────────────────────────────────────── */
 
+/*
+ * The tint + blur live on a fixed pseudo-element, not on the wrapper: a
+ * `backdrop-filter` on the (scrolling) wrapper makes it the containing block
+ * of KanbanFlow's `position: fixed` `.menu-overlay`, which then scrolls with
+ * the dialog and stops covering the viewport — menus opened lower in the
+ * dialog (e.g. a comment's ⋯) could no longer be closed by clicking outside
+ * or on the button again.
+ */
 html.okt-theme :is(.taskDetails-wrapper, .addTaskDialog-wrapper) {
-  background: rgba(15, 23, 42, 0.45);
+  --okt-overlay-tint: rgba(15, 23, 42, 0.45);
+  background: transparent;
+}
+
+html.okt-theme :is(.taskDetails-wrapper, .addTaskDialog-wrapper)::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--okt-overlay-tint);
   backdrop-filter: blur(4px);
 }
 
 html.okt-theme[data-okt-theme-mode='dark']
   :is(.taskDetails-wrapper, .addTaskDialog-wrapper) {
-  background: rgba(2, 6, 23, 0.65);
+  --okt-overlay-tint: rgba(2, 6, 23, 0.65);
 }
 
 /* ── Dialog shell ──────────────────────────────────────────────────────── */
