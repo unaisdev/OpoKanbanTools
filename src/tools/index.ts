@@ -5,6 +5,7 @@ import './modern-theme';
 import './time-progress';
 import './label-colors';
 import './stale-tasks';
+import './fire-alert';
 import './focus-mode';
 import './pr-status';
 import './compact-done';
