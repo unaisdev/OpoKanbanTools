@@ -163,7 +163,9 @@ Modern restyle of KanbanFlow, toggled from Options (disabled by default). No cre
 
 ## Board insights (herramientas del tablero)
 
-Six opt-in board tools (disabled by default, enable them in Options). They only decorate the board, work with or without **Tema moderno** (they use its tokens when present) and clean up completely when disabled.
+Opt-in board tools (disabled by default, enable them in Options). They only decorate the board, work with or without **Tema moderno** (they use its tokens when present) and clean up completely when disabled.
+
+- **Progreso de tiempo** (`time-progress`): thin bar on the bottom edge of every card with an estimate, from KanbanFlow's `2h 56m / 4h` time chip. Accent color below the warning threshold (70 / 80 / 90 %), amber from it, red over the estimate (the time chip turns red too). Tooltip with % and time left / exceeded
 
 Shared infrastructure in `src/inject/`:
 
