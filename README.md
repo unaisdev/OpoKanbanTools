@@ -161,6 +161,15 @@ Modern restyle of KanbanFlow, toggled from Options (disabled by default). No cre
 - Other KanbanFlow modals (settings, reports, confirmations) are rendered dark with an inversion filter in dark mode; images and avatars are re-inverted to keep their real colors
 - Styles live in `src/tools/modern-theme/theme.css` (board) and `taskDialog.css` (opened task); mounting / OS-scheme tracking in `theme.ts`
 
+## Board insights (herramientas del tablero)
+
+Six opt-in board tools (disabled by default, enable them in Options). They only decorate the board, work with or without **Tema moderno** (they use its tokens when present) and clean up completely when disabled.
+
+Shared infrastructure in `src/inject/`:
+
+- `domWatcher.ts`: one `MutationObserver` for every board tool (`watchElements(selector, cb)`, batched per animation frame, ignores OpoKanbanTools' own `data-okt` nodes), plus the shared card badge row and style helpers
+- `boardData.ts`: parses the `kf_board.bootstrap({...})` data KanbanFlow embeds in the board page (columns, users, custom fields, `columnAddTimestamp` per task). It is a snapshot from page load: tools prefer the live DOM and only use it as a complement
+
 ## Adding another tool later
 
 1. Create `src/tools/<id>/` with `index.ts` + modal component

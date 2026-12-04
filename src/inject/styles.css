@@ -280,3 +280,17 @@ html.okt-quiet-menu .menu-wrapper {
     opacity: 0.35;
   }
 }
+
+/* Shared badge row at the bottom of a card (stale age, PR status…). */
+.okt-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0 4px;
+  min-height: 18px;
+}
+
+.task:has(> .okt-board-timer) > .okt-card-badges {
+  padding-right: 26px;
+}
