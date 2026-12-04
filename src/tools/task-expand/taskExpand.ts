@@ -1,4 +1,9 @@
 import { mountStyle, watchElements } from '@/src/inject/domWatcher';
+import {
+  TASK_CLOSE_SELECTOR,
+  ensureTaskHeaderButton,
+  removeTaskHeaderButtons,
+} from '@/src/inject/taskHeader';
 import css from './taskExpand.css?inline';
 
 /**
@@ -13,7 +18,7 @@ export type TaskExpandOptions = {
   remember: boolean;
 };
 
-const CLOSE_SELECTOR = '.taskDetails-close';
+const BUTTON_ID = 'task-expand';
 const STATE_ATTR = 'data-okt-task-wide';
 const STORAGE_KEY = 'okt-task-expanded';
 
@@ -67,44 +72,27 @@ export function mountTaskExpand(options: TaskExpandOptions): () => void {
     render();
   };
 
-  /** Puts the button just left of the close button, same size and top. */
-  const position = (btn: HTMLButtonElement, close: HTMLElement) => {
-    const style = getComputedStyle(close);
-    const right = parseFloat(style.right) || 5;
-    const width = close.offsetWidth || 30;
-    btn.style.top = style.top;
-    btn.style.right = `${right + width + 4}px`;
-    btn.style.width = `${width}px`;
-    btn.style.height = `${close.offsetHeight || 30}px`;
-  };
-
   const decorate = (closes: HTMLElement[]) => {
     for (const close of closes) {
-      let btn = close.previousElementSibling as HTMLButtonElement | null;
-      if (!btn?.classList.contains('okt-task-expand')) {
-        btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'okt-task-expand';
-        btn.setAttribute('data-okt', 'task-expand');
-        btn.addEventListener('click', (e) => {
+      const btn = ensureTaskHeaderButton(close, BUTTON_ID, 1, (created) => {
+        created.classList.add('okt-task-expand');
+        created.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
           toggle();
         });
-        close.before(btn);
-        buttons.add(btn);
-      }
-      position(btn, close);
+      });
+      buttons.add(btn);
     }
     render();
   };
 
-  const unwatch = watchElements(CLOSE_SELECTOR, decorate);
+  const unwatch = watchElements(TASK_CLOSE_SELECTOR, decorate);
   render();
 
   return () => {
     unwatch();
-    for (const btn of document.querySelectorAll('.okt-task-expand')) btn.remove();
+    removeTaskHeaderButtons(BUTTON_ID);
     root.removeAttribute(STATE_ATTR);
     root.removeAttribute('data-okt-task-size');
     root.removeAttribute('data-okt-task-fulldesc');
