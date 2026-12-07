@@ -68,6 +68,13 @@ export class PopupMenu {
     this.el.addEventListener('mousedown', (e) => e.preventDefault());
   }
 
+  /** Block menu (`/`, templates) or people (`@`). */
+  setMode(mode: 'blocks' | 'mentions'): void {
+    this.el.classList.toggle('okt-wysiwyg__menu--mentions', mode === 'mentions');
+    this.el.setAttribute('aria-label', mode === 'mentions' ? 'Mencionar' : 'Insertar bloque');
+    this.empty.textContent = mode === 'mentions' ? 'Nadie con ese nombre' : 'Sin resultados';
+  }
+
   get isOpen(): boolean {
     return !this.el.hidden;
   }
