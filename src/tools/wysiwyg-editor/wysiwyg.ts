@@ -9,7 +9,15 @@ import {
   timeAgo,
   writeDraft,
 } from './drafts';
+import { indentListItem, outdentListItem } from './lists';
 import { htmlToMarkdown, markdownToHtml } from './markdown';
+import {
+  VISUAL_FOCUS_CLASS,
+  avatarElement,
+  hideKanbanFlowDropdowns,
+  mentionUsers,
+  mountMentions,
+} from './mentions';
 import { type MenuItem, PopupMenu, placeNear } from './menu';
 import { sanitizeHtml, sanitizeHtmlString } from './sanitize';
 import {
@@ -171,8 +179,8 @@ class VisualEditor {
   private pollTimer: number | undefined;
   private hintTimer: number | undefined;
   private savedRange: Range | null = null;
-  /** Text node + offset of the `/` that opened the block menu. */
-  private slashAnchor: { node: Text; offset: number } | null = null;
+  /** Text node + offset of the `/` (blocks) or `@` (mentions) that opened the menu. */
+  private slashAnchor: { node: Text; offset: number; char: '/' | '@' } | null = null;
   private selecting = false;
   private swallowEscapeUp = false;
   private bubbleFrame = 0;
@@ -643,7 +651,7 @@ class VisualEditor {
         e.preventDefault();
       } else if (e.key === 'Tab' && this.closest('li')) {
         e.preventDefault();
-        document.execCommand(e.shiftKey ? 'outdent' : 'indent');
+        this.indentItem(this.closest('li') as HTMLElement, e.shiftKey);
       }
       // Keep KanbanFlow's board shortcuts out of the editor (Escape still
       // reaches the dialog).
@@ -676,6 +684,10 @@ class VisualEditor {
       this.updateBubble();
     });
     this.on(this.content, 'blur', () => {
+      document.documentElement.classList.remove(VISUAL_FOCUS_CLASS);
+      // KanbanFlow's @ dropdown (opened from the hidden textarea) must not
+      // pop up once the editor loses the focus.
+      hideKanbanFlowDropdowns();
       // Clicking the menu / toolbar keeps the focus (mousedown is prevented).
       this.closeMenu();
       this.bubble.hidden = true;
@@ -684,7 +696,10 @@ class VisualEditor {
         t.classList.remove('okt-table-active');
       }
     });
-    this.on(this.content, 'focus', () => this.updateTableMenu());
+    this.on(this.content, 'focus', () => {
+      document.documentElement.classList.add(VISUAL_FOCUS_CLASS);
+      this.updateTableMenu();
+    });
     this.on(this.content, 'scroll', () => {
       this.closeMenu();
       this.bubble.hidden = true;
@@ -785,6 +800,20 @@ class VisualEditor {
       document.execCommand('insertText', false, text);
     }
     this.scheduleSync();
+  }
+
+  // ── Lists ────────────────────────────────────────────────────────────
+
+  /** Tab / Shift+Tab in a list: bullet sub-items inside their parent item. */
+  private indentItem(li: HTMLElement, outdent: boolean): void {
+    if (outdent) {
+      // Top-level item: let the browser take it out of the list.
+      if (!outdentListItem(li)) document.execCommand('outdent');
+    } else if (!indentListItem(li)) {
+      this.showHint('El primer elemento de una lista no se puede sangrar.');
+    }
+    this.scheduleSync();
+    this.updateButtons();
   }
 
   // ── Selection helpers ────────────────────────────────────────────────
@@ -1001,20 +1030,37 @@ class VisualEditor {
     }));
   }
 
-  /** `/` typed at the start of a block or after a space opens the menu. */
+  /** People to mention: `@Full Name`, as KanbanFlow writes it. */
+  private mentionItems(): MenuItem[] {
+    return mentionUsers().map((user) => ({
+      id: `mention-${user.id}`,
+      label: user.name,
+      icon: avatarElement(user).outerHTML,
+      run: () => document.execCommand('insertText', false, `@${user.name} `),
+    }));
+  }
+
+  /**
+   * `/` (blocks) or `@` (mentions) typed at the start of a block or after a
+   * space opens the menu.
+   */
   private maybeOpenSlash(e: InputEvent): void {
-    if (e.inputType !== 'insertText' || e.data !== '/') return;
+    const char = e.data;
+    if (e.inputType !== 'insertText' || (char !== '/' && char !== '@')) return;
     const sel = document.getSelection();
     const node = sel?.anchorNode;
     if (!sel || !node || node.nodeType !== Node.TEXT_NODE || !sel.isCollapsed) return;
     if (this.closest('pre, code, a')) return;
     const offset = sel.anchorOffset - 1;
     const text = node as Text;
-    if (text.data[offset] !== '/') return;
+    if (text.data[offset] !== char) return;
     const before = text.data[offset - 1];
     if (before !== undefined && !/\s/.test(before)) return;
-    this.slashAnchor = { node: text, offset };
-    this.menu.open(this.menuItems(), '');
+    const items = char === '@' ? this.mentionItems() : this.menuItems();
+    if (!items.length) return;
+    this.slashAnchor = { node: text, offset, char };
+    this.menu.setMode(char === '@' ? 'mentions' : 'blocks');
+    this.menu.open(items, '');
     this.positionMenuAtCaret();
   }
 
@@ -1026,7 +1072,7 @@ class VisualEditor {
       !sel ||
       sel.anchorNode !== anchor.node ||
       sel.anchorOffset <= anchor.offset ||
-      anchor.node.data[anchor.offset] !== '/'
+      anchor.node.data[anchor.offset] !== anchor.char
     ) {
       this.closeMenu();
       return;
@@ -1119,6 +1165,7 @@ class VisualEditor {
       return;
     }
     this.slashAnchor = null;
+    this.menu.setMode('blocks');
     this.menu.open(items, '');
     const btn = this.buttons.get('template')?.[0];
     if (btn) placeNear(this.menu.el, this.panel, btn.getBoundingClientRect(), 'below');
@@ -1601,9 +1648,11 @@ export function mountWysiwyg(options: WysiwygOptions): () => void {
   };
 
   const unwatch = watchElements(EDITOR_SELECTOR, onEditors);
+  const unmountMentions = mountMentions();
 
   return () => {
     unwatch();
+    unmountMentions();
     for (const instance of Array.from(instances.values())) instance.dispose();
     removeStyle();
   };

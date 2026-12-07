@@ -158,6 +158,15 @@ html[data-okt-theme-mode='dark'] .okt-wysiwyg__btn[aria-pressed='true'] {
   margin: 0 0 0.6em;
 }
 
+/* KanbanFlow resets `<i>` (icons): the italic button creates one. */
+.okt-wysiwyg__content :is(i, em) {
+  font-style: italic;
+}
+
+.okt-wysiwyg__content :is(b, strong) {
+  font-weight: 700;
+}
+
 .okt-wysiwyg__content ul,
 .okt-wysiwyg__content ol {
   margin: 0 0 0.6em;
@@ -495,3 +504,101 @@ html[data-okt-theme-mode='dark'] .okt-wysiwyg:fullscreen {
   top: 32px;
   left: 24px;
 }
+
+/* ── @mentions ──────────────────────────────────────────────────────── */
+
+/* Round avatar (photo or initials): visual `@` menu and KanbanFlow's
+   dropdown in Write mode. */
+.okt-mention-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--okt-accent, #6366f1) 18%, transparent) center / cover no-repeat;
+  color: var(--okt-accent, #6366f1);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 0 1px var(--okt-hairline, rgba(127, 127, 127, 0.25));
+}
+
+.okt-wysiwyg__menu--mentions {
+  width: 260px;
+}
+
+.okt-wysiwyg__menu--mentions .okt-wysiwyg__menuItem {
+  gap: 10px;
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+
+.okt-wysiwyg__menu--mentions .okt-wysiwyg__menuIcon {
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 50%;
+}
+
+/* KanbanFlow's dropdown opens from the hidden textarea (wrong place): the
+   visual editor has its own menu. */
+html.okt-wysiwyg-focus .textcomplete-dropdown {
+  display: none !important;
+}
+
+/* KanbanFlow's dropdown (Write mode), redesigned: avatar + name. */
+.textcomplete-dropdown.okt-mention-dropdown {
+  min-width: 220px;
+  max-height: 300px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--okt-line, rgba(127, 127, 127, 0.3));
+  border-radius: 12px;
+  background: var(--okt-card, #ffffff);
+  color: var(--okt-text, #1f2937);
+  list-style: none;
+  box-shadow:
+    0 10px 30px rgba(15, 23, 42, 0.16),
+    0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+html[data-okt-theme-mode='dark'] .textcomplete-dropdown.okt-mention-dropdown {
+  background: var(--okt-card, #1e2230);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.textcomplete-dropdown.okt-mention-dropdown > li,
+.textcomplete-dropdown.okt-mention-dropdown > li.active {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.okt-mention-dropdown .textcomplete-header:empty {
+  display: none;
+}
+
+.okt-mention-dropdown .textcomplete-item > a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.okt-mention-dropdown .textcomplete-item:hover > a,
+.okt-mention-dropdown .textcomplete-item.active > a {
+  background: color-mix(in srgb, var(--okt-accent, #6366f1) 14%, transparent);
+  color: inherit;
+}
+

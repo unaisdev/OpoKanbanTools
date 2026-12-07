@@ -2,6 +2,7 @@
  * Markdown ↔ HTML conversion matching KanbanFlow's own renderer:
  * GFM with `breaks` (a single newline is a line break), tables, `~~del~~`,
  * no real task checkboxes (`[ ]` stays text) and raw HTML shown as text.
+ * KanbanFlow shows `*text*` as **bold**: only `_text_` is italic.
  *
  * The HTML → Markdown side is tuned to keep descriptions close to how people
  * write them by hand (`- ` bullets, `**bold**`, fenced code, bare URLs) and
@@ -10,6 +11,7 @@
 import { Marked } from 'marked';
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
+import { normalizeLists } from './lists';
 
 const escapeHtml = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -20,6 +22,11 @@ marked.use({
     // KanbanFlow shows `- [ ] item` as plain text, not as a checkbox.
     checkbox({ checked }) {
       return checked ? '[x] ' : '[ ] ';
+    },
+    // KanbanFlow renders `*text*` bold (only `_text_` is italic).
+    em(token) {
+      const inner = this.parser.parseInline(token.tokens);
+      return /^\*(?!\*)/.test(token.raw) ? `<strong>${inner}</strong>` : `<em>${inner}</em>`;
     },
     // KanbanFlow escapes raw HTML; do the same so the editor matches it.
     html({ text }) {
@@ -66,8 +73,8 @@ function createTurndown(): TurndownService {
     bulletListMarker: '-',
     codeBlockStyle: 'fenced',
     fence: '```',
-    // `*` also works inside words (`_` does not).
-    emDelimiter: '*',
+    // KanbanFlow shows `*text*` as bold: italic must be `_text_`.
+    emDelimiter: '_',
     strongDelimiter: '**',
     // KanbanFlow renders single newlines as line breaks.
     br: '',
@@ -198,9 +205,14 @@ function tightenLists(markdown: string): string {
 
 export function htmlToMarkdown(html: string | HTMLElement): string {
   turndown ??= createTurndown();
+  // Work on a copy: lists nested straight in a list are moved into an item.
+  const root = document.createElement('div');
+  if (typeof html === 'string') root.innerHTML = html;
+  else root.append(...Array.from(html.childNodes, (n) => n.cloneNode(true)));
+  normalizeLists(root);
   return tightenLists(
     turndown
-      .turndown(html)
+      .turndown(root)
       .replace(/[ \t\u00a0]+$/gm, '')
       .replace(/\n{3,}/g, '\n\n'),
   ).trim();
