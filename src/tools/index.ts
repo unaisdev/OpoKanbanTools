@@ -7,6 +7,7 @@ import './label-colors';
 import './stale-tasks';
 import './fire-alert';
 import './focus-mode';
+import './okr-tasks';
 import './pr-status';
 import './compact-done';
 import './task-expand';
