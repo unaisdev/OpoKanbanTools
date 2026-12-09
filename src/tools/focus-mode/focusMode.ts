@@ -49,20 +49,36 @@ export function mountFocusMode(options: FocusModeOptions): () => void {
     ? (getBoardData()?.users.get(userId)?.fullName ?? '').trim()
     : '';
 
-  const isMine = (card: HTMLElement): boolean => {
-    const avatars = card.querySelectorAll<HTMLElement>(
-      '.task-avatar',
+  /** Avatar (or its timer image) shows the current user. */
+  const showsMe = (el: HTMLElement): boolean =>
+    Boolean(
+      (userId && el.className.includes(`avatarimg_${userId}_`)) ||
+        (fullName && el.title.trim() === fullName),
     );
+
+  const isMine = (card: HTMLElement): boolean => {
+    const avatars = card.querySelectorAll<HTMLElement>('.task-avatar');
     let assigned = false;
     for (const avatar of avatars) {
-      if (avatar.classList.contains('task-timerAvatar')) continue;
-      assigned = true;
-      if (userId && avatar.className.includes(`avatarimg_${userId}_`)) {
-        return true;
+      if (avatar.classList.contains('task-timerAvatar')) {
+        // While a timer runs, KanbanFlow swaps the member avatars for one
+        // timer avatar whose picture is a child `.task-timerAvatarImage`.
+        const image = avatar.querySelector<HTMLElement>(
+          '.task-timerAvatarImage',
+        );
+        if (showsMe(avatar) || (image && showsMe(image))) return true;
+        continue;
       }
-      if (fullName && avatar.title.trim() === fullName) return true;
+      assigned = true;
+      if (showsMe(avatar)) return true;
     }
-    return options.includeUnassigned && !assigned;
+    if (assigned) return false;
+    // No member avatar on the card: either really unassigned, or hidden by
+    // the timer avatar. Fall back to the members from the page snapshot.
+    const members =
+      getBoardData()?.tasks.get(card.dataset.taskid ?? '')?.memberIds ?? [];
+    if (members.length) return Boolean(userId && members.includes(userId));
+    return options.includeUnassigned;
   };
 
   const decorateCard = (card: HTMLElement): void => {
