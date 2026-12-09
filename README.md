@@ -198,15 +198,18 @@ Shared infrastructure in `src/inject/`:
 
 ## Abrir en Herdr (`herdr-task`)
 
-Side-rail button in the opened task (disabled by default) that starts Claude on **this machine** inside [Herdr](https://herdr.dev) and runs the `/herdr-task` skill with the task's URL (worktree, local files, dependencies, Metro and agent for that task). The dialog shows the task and asks for confirmation; Claude then runs interactively in a new Herdr tab, so the skill's questions (branch name, Metro…) are answered there.
+Side-rail button in the opened task (disabled by default) that opens the task on **this machine** in [Herdr](https://herdr.dev). Option **Abrir en** picks where:
+
+- **App de Herdr** (default, the desktop app on herdr-core): the dialog proposes the branch, editable: a branch linked in the task, or `type/scope-` from the `tp:` / `pr:` labels plus an English kebab-case description of the title written by `claude -p` through the host (Haiku, no tools, no MCP servers; the output is validated as a slug) and says whether it is new, already local/remote or already has a worktree. On confirm the host creates the git worktree in the app's worktree folder (`worktrees.directory` in `~/.config/herdr-app/settings.json`, default `~/.herdr/worktrees/<repo>/<branch with / → ->`, same as the app's own *New worktree*): a new branch starts from `origin/main` without upstream, an existing local or `origin` branch is checked out. Then it opens a space for it in the app (`herdr-app do space.new`, opening Herdr if it is closed) with Claude and, on the right, a `setup · metro` pane running `setup-worktree.sh`: copies what `.worktreeinclude` lists, clones `.yarn/cache` and `node_modules` from the main checkout (APFS copy-on-write), `yarn install`, and `yarn app:metro` if port 8081 is free. If the worktree already has a space, it is shown instead.
+- **Herdr TUI**: opens a new tab in the TUI workspace of the main checkout, starts Claude and submits `/herdr-task https://kanbanflow.com/t/<id>`; the skill asks the branch name and does the rest there.
 
 A browser extension cannot start local programs, so it goes through a small **native messaging host** (`native-host/okt_herdr_host.py`):
 
 1. Copy the extension ID from `chrome://extensions` (the dialog shows the exact command).
-2. From the OpoKanbanTools folder run `./native-host/install.sh <extension-id>` (add `brave`, `edge`, `arc`, `chrome-beta` or `chromium` for another browser). It copies the host to `~/.local/share/opokanbantools/` with absolute `python3` / `herdr` paths and registers `com.opokanbantools.herdr` for that extension ID only.
+2. From the OpoKanbanTools folder run `./native-host/install.sh <extension-id>` (add `brave`, `edge`, `arc`, `chrome-beta` or `chromium` for another browser). It copies the host and `setup-worktree.sh` to `~/.local/share/opokanbantools/` with absolute `python3` / `herdr` / `herdr-app` paths and registers `com.opokanbantools.herdr` for that extension ID only. Re-run it after updating the extension if the dialog says the connector is outdated.
 3. Reload the extension.
 
-What the host does: finds the Herdr workspace of the main checkout (Option **Checkout principal del repo**, default `~/Workspace/react-web-app`; creates one if missing), opens a new tab there, `herdr agent start kf-<id> --kind claude`, then submits `/herdr-task https://kanbanflow.com/t/<id>`. It only accepts an alphanumeric task ID and a path to a git checkout; commands are run without a shell. Needs Herdr running and the `herdr-task` skill installed for Claude.
+Option **Checkout principal del repo** (default `~/Workspace/react-web-app`) is the repo the worktrees come from (TUI: where Claude opens). The host only accepts an alphanumeric task ID, a branch name that passes `git check-ref-format` and a path to a git checkout; commands run without a shell (the setup pane quotes its arguments). TUI mode needs the Herdr server running and the `herdr-task` skill installed for Claude.
 
 ## Adding another tool later
 

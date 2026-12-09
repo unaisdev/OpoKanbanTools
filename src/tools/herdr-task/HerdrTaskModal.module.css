@@ -134,3 +134,47 @@
     transform: rotate(360deg);
   }
 }
+
+.input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin: 0 0 6px;
+  padding: 0 8px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f2328;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.input:focus {
+  outline: 2px solid #0969da;
+  outline-offset: -1px;
+}
+
+.fieldError,
+.fieldWarn {
+  margin: 4px 0 0;
+  font-size: 12px;
+  word-break: break-word;
+}
+
+.fieldError {
+  color: #d1242f;
+}
+
+.fieldWarn {
+  color: #9a6700;
+}
+
+.section .muted {
+  margin: 4px 0 0;
+  word-break: break-word;
+}
+
+.section label.sectionTitle {
+  display: block;
+}

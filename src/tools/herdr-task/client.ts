@@ -1,4 +1,4 @@
-import type { HerdrLaunchResult, HostPing } from './nativeHost';
+import type { BranchInfo, HerdrAppResult, HerdrLaunchResult, HostPing } from './nativeHost';
 
 type Response = { ok: true; data: unknown } | { ok: false; error: string };
 
@@ -14,6 +14,15 @@ async function call<T>(action: string, payload: Record<string, unknown> = {}): P
 
 export const herdrApi = {
   ping: () => call<({ installed: true } & HostPing) | { installed: false }>('ping'),
+  /** Herdr TUI: Claude + /herdr-task in the main checkout's workspace. */
   launch: (taskId: string, repoPath: string) =>
     call<HerdrLaunchResult>('herdrTask', { taskId, repoPath }),
+  /** English kebab-case description for the branch, written by `claude -p`. */
+  suggestBranch: (title: string, description: string) =>
+    call<{ description: string }>('suggestBranch', { title, description }),
+  branchInfo: (repoPath: string, branch: string) =>
+    call<BranchInfo>('branchInfo', { repoPath, branch }),
+  /** Herdr app: worktree of `branch` + space with Claude and setup/Metro. */
+  launchApp: (taskId: string, repoPath: string, branch: string) =>
+    call<HerdrAppResult>('appTask', { taskId, repoPath, branch }),
 };

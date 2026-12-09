@@ -37,10 +37,16 @@ esac
 
 PYTHON="$(command -v python3 || true)"
 HERDR="$(command -v herdr || true)"
+HERDR_APP="$(command -v herdr-app || true)"
 if [[ -z "$PYTHON" ]]; then echo "Falta python3." >&2; exit 1; fi
-if [[ -z "$HERDR" ]]; then echo "Aviso: no encuentro herdr en el PATH; el conector lo buscará al ejecutarse." >&2; fi
+if [[ -z "$HERDR_APP" && -x /Applications/Herdr.app/Contents/MacOS/Herdr ]]; then
+  HERDR_APP=/Applications/Herdr.app/Contents/MacOS/Herdr
+fi
+if [[ -z "$HERDR_APP" ]]; then echo "Aviso: no encuentro la app de Herdr (herdr-app); el conector la buscará al ejecutarse." >&2; fi
+if [[ -z "$HERDR" ]]; then echo "Aviso: no encuentro herdr (TUI) en el PATH; el conector lo buscará al ejecutarse." >&2; fi
 
-SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/okt_herdr_host.py"
+SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SRC="$SRC_DIR/okt_herdr_host.py"
 INSTALL_DIR="$HOME/.local/share/opokanbantools"
 HOST="$INSTALL_DIR/okt_herdr_host.py"
 mkdir -p "$INSTALL_DIR" "$DIR"
@@ -48,9 +54,10 @@ mkdir -p "$INSTALL_DIR" "$DIR"
 # Absolute interpreter and herdr paths: Chrome starts hosts with a minimal PATH.
 {
   echo "#!$PYTHON"
-  tail -n +2 "$SRC" | sed "s|__HERDR_PATH__|${HERDR//|/\\|}|"
+  tail -n +2 "$SRC" | sed -e "s|__HERDR_PATH__|${HERDR//|/\\|}|" -e "s|__HERDR_APP_PATH__|${HERDR_APP//|/\\|}|"
 } > "$HOST"
 chmod 755 "$HOST"
+install -m 755 "$SRC_DIR/setup-worktree.sh" "$INSTALL_DIR/setup-worktree.sh"
 
 cat > "$DIR/$HOST_NAME.json" <<JSON
 {
@@ -64,5 +71,6 @@ JSON
 
 echo "Conector instalado:"
 echo "  host:     $HOST"
+echo "  setup:    $INSTALL_DIR/setup-worktree.sh"
 echo "  manifest: $DIR/$HOST_NAME.json"
 echo "Recarga la extensión y vuelve a abrir el diálogo «Abrir en Herdr»."
