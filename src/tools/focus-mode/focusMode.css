@@ -2,12 +2,15 @@
 
 .okt-focus-toggle {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   width: 34px;
   height: 34px;
-  margin: 0;
-  padding: 0;
+  /* Same spacing as KanbanFlow's own header icons (search, filter). */
+  margin: 0 0 0 6px;
+  padding: 8px;
   border: 0;
   border-radius: 8px;
   background: transparent;
