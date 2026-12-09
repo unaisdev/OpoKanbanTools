@@ -106,3 +106,28 @@ export function normalizeLists(root: HTMLElement): void {
     }
   }
 }
+
+/**
+ * Chrome's `insertUnorderedList` / `insertOrderedList` leave the new list
+ * inside the paragraph it came from (`<p><ul>…</ul></p>`), which is invalid
+ * HTML and breaks the task checkboxes and the caret. Moves those lists out,
+ * splitting the paragraph around them.
+ */
+export function unwrapListsFromParagraphs(root: HTMLElement): void {
+  const lists = Array.from(root.querySelectorAll<HTMLElement>('p > :is(ul, ol)'));
+  if (!lists.length) return;
+  const caret = saveCaret();
+  for (const list of lists) {
+    const p = list.parentElement;
+    if (!p || p.nodeName !== 'P') continue;
+    const after = document.createElement('p');
+    while (list.nextSibling) after.appendChild(list.nextSibling);
+    p.after(list);
+    list.after(after);
+    for (const block of [p, after]) {
+      const empty = !block.textContent?.trim() && !block.querySelector('img, input, ul, ol, table');
+      if (empty) block.remove();
+    }
+  }
+  restoreCaret(caret);
+}

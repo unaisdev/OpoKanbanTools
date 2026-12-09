@@ -9,7 +9,7 @@ import {
   timeAgo,
   writeDraft,
 } from './drafts';
-import { indentListItem, outdentListItem } from './lists';
+import { indentListItem, outdentListItem, unwrapListsFromParagraphs } from './lists';
 import { htmlToMarkdown, markdownToHtml } from './markdown';
 import {
   VISUAL_FOCUS_CLASS,
@@ -183,6 +183,8 @@ class VisualEditor {
   private slashAnchor: { node: Text; offset: number; char: '/' | '@' } | null = null;
   private selecting = false;
   private swallowEscapeUp = false;
+  /** Task item where Enter was pressed: the new item gets a checkbox too. */
+  private taskEnterFrom: HTMLElement | null = null;
   private bubbleFrame = 0;
   // Drafts
   private draftKey: string | null = null;
@@ -614,6 +616,7 @@ class VisualEditor {
 
   private bindEvents(): void {
     this.on(this.content, 'input', (e) => {
+      this.continueTaskAfterEnter(e as InputEvent);
       if (this.menu.isOpen && this.slashAnchor) this.updateSlash();
       else this.maybeOpenSlash(e as InputEvent);
       this.autoFormat(e as InputEvent);
@@ -874,23 +877,74 @@ class VisualEditor {
     document.execCommand('insertHTML', false, `<code>${escapeHtml(text)}</code>`);
   }
 
+  /** Bullet / numbered list, kept out of paragraphs (Chrome nests it in the `<p>`). */
+  private insertList(command: 'insertUnorderedList' | 'insertOrderedList'): void {
+    document.execCommand(command);
+    unwrapListsFromParagraphs(this.content);
+  }
+
+  /** List items touched by the selection (the caret's item when collapsed). */
+  private selectedItems(): HTMLElement[] {
+    const sel = document.getSelection();
+    if (!sel?.rangeCount) return [];
+    const range = sel.getRangeAt(0);
+    const caretItem = this.closest('li');
+    if (range.collapsed) return caretItem ? [caretItem] : [];
+    const items = Array.from(this.content.querySelectorAll<HTMLElement>('li')).filter(
+      // Its own line, not just a nested sub-item, must be selected.
+      (li) =>
+        Array.from(li.childNodes).some(
+          (n) => !/^(UL|OL)$/.test(n.nodeName) && range.intersectsNode(n),
+        ),
+    );
+    return items.length ? items : caretItem ? [caretItem] : [];
+  }
+
+  /**
+   * Checklist: turns the selected lines into `[ ]` tasks (making them a list
+   * first), or back into plain items when all of them already are tasks.
+   */
   private toggleTask(): void {
-    let li = this.closest('li');
-    if (!li) {
-      document.execCommand('insertUnorderedList');
-      li = this.closest('li');
+    let items = this.selectedItems();
+    if (!items.length) {
+      this.insertList('insertUnorderedList');
+      items = this.selectedItems();
     }
-    if (!li) return;
-    const box = taskBoxOf(li);
-    if (box) {
-      box.remove();
-      return;
+    if (!items.length) return;
+    const allTasks = items.every((li) => taskBoxOf(li));
+    for (const li of items) {
+      const box = taskBoxOf(li);
+      if (allTasks) {
+        box?.remove();
+        continue;
+      }
+      if (box) continue;
+      decorateTaskItems(li);
+      if (taskBoxOf(li)) continue;
+      const first = li.firstChild;
+      const target = first && /^(P|DIV)$/.test(first.nodeName) ? first : li;
+      target.insertBefore(createTaskBox(false), target.firstChild);
     }
-    decorateTaskItems(li);
-    if (taskBoxOf(li)) return;
-    const first = li.firstChild;
-    const target = first && /^(P|DIV)$/.test(first.nodeName) ? first : li;
-    target.insertBefore(createTaskBox(false), target.firstChild);
+    this.caretAfterTaskBox();
+    this.scheduleSync();
+  }
+
+  /**
+   * A collapsed caret left before (or on) the new checkbox would type the text
+   * in front of it: move it right after the checkbox.
+   */
+  private caretAfterTaskBox(): void {
+    const sel = document.getSelection();
+    const li = this.closest('li');
+    const box = li ? taskBoxOf(li) : null;
+    if (!sel?.isCollapsed || !sel.rangeCount || !box) return;
+    const caret = sel.getRangeAt(0);
+    const after = document.createRange();
+    after.setStartAfter(box);
+    after.collapse(true);
+    if (after.comparePoint(caret.startContainer, caret.startOffset) >= 0) return;
+    sel.removeAllRanges();
+    sel.addRange(after);
   }
 
   /**
@@ -917,6 +971,7 @@ class VisualEditor {
 
   /** Enter on a task: the new item is a task too; on an empty one, leave the list. */
   private continueTask(): void {
+    this.taskEnterFrom = null;
     const li = this.closest('li');
     const box = li ? taskBoxOf(li) : null;
     if (!li || !box) return;
@@ -925,21 +980,27 @@ class VisualEditor {
       box.remove();
       return;
     }
-    requestAnimationFrame(() => {
-      const next = this.closest('li');
-      if (next && next !== li && !taskBoxOf(next)) {
-        const newBox = createTaskBox(false);
-        next.insertBefore(newBox, next.firstChild);
-        // Keep the caret after the checkbox.
-        const range = document.createRange();
-        range.setStartAfter(newBox);
-        range.collapse(true);
-        const sel = document.getSelection();
-        sel?.removeAllRanges();
-        sel?.addRange(range);
-        this.scheduleSync();
-      }
-    });
+    // Chrome splits the item right after this keydown; the `input` event that
+    // follows adds the checkbox (synchronously, before any other key).
+    this.taskEnterFrom = li;
+  }
+
+  private continueTaskAfterEnter(e: InputEvent): void {
+    const from = this.taskEnterFrom;
+    this.taskEnterFrom = null;
+    const next = from && e.inputType === 'insertParagraph' ? this.closest('li') : null;
+    if (!next || next === from || taskBoxOf(next)) return;
+    const newBox = createTaskBox(false);
+    const first = next.firstChild;
+    const target = first && /^(P|DIV)$/.test(first.nodeName) ? first : next;
+    target.insertBefore(newBox, target.firstChild);
+    // Keep the caret after the checkbox.
+    const range = document.createRange();
+    range.setStartAfter(newBox);
+    range.collapse(true);
+    const sel = document.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
   }
 
   private openLinkForm(): void {
@@ -1475,8 +1536,8 @@ class VisualEditor {
       { id: 'code', title: 'Código en línea', icon: ICONS.code, run: () => this.toggleInlineCode(), active: () => Boolean(this.closest('code')) && !this.closest('pre'), bubble: true },
       { id: 'link', title: 'Enlace (⌘/Ctrl+K)', icon: ICONS.link, run: () => this.openLinkForm(), active: () => Boolean(this.closest('a')), bubble: true },
       { id: 'sep2', title: '', icon: '', run: () => {} },
-      { id: 'ul', title: 'Lista', icon: ICONS.ul, run: () => document.execCommand('insertUnorderedList'), active: state('insertUnorderedList'), slash: 'Lista', keywords: 'viñetas bullet ul' },
-      { id: 'ol', title: 'Lista numerada', icon: ICONS.ol, run: () => document.execCommand('insertOrderedList'), active: state('insertOrderedList'), slash: 'Lista numerada', keywords: 'números ol ordenada' },
+      { id: 'ul', title: 'Lista', icon: ICONS.ul, run: () => this.insertList('insertUnorderedList'), active: state('insertUnorderedList'), slash: 'Lista', keywords: 'viñetas bullet ul' },
+      { id: 'ol', title: 'Lista numerada', icon: ICONS.ol, run: () => this.insertList('insertOrderedList'), active: state('insertOrderedList'), slash: 'Lista numerada', keywords: 'números ol ordenada' },
       { id: 'task', title: 'Tarea [ ]', icon: ICONS.task, run: () => this.toggleTask(), slash: 'Tarea', keywords: 'checklist casilla todo check' },
       { id: 'quote', title: 'Cita', icon: ICONS.quote, run: () => this.toggleQuote(), active: () => Boolean(this.closest('blockquote')), slash: 'Cita', keywords: 'quote blockquote' },
       { id: 'pre', title: 'Bloque de código', icon: ICONS.codeBlock, run: () => this.toggleBlock('pre'), active: () => Boolean(this.closest('pre')), slash: 'Bloque de código', keywords: 'code pre' },
@@ -1564,8 +1625,8 @@ class VisualEditor {
     }
 
     const rules: Array<[RegExp, () => void]> = [
-      [/^[-*] $/, () => document.execCommand('insertUnorderedList')],
-      [/^1[.)] $/, () => document.execCommand('insertOrderedList')],
+      [/^[-*] $/, () => this.insertList('insertUnorderedList')],
+      [/^1[.)] $/, () => this.insertList('insertOrderedList')],
       [/^\[ ?\] $/, () => this.toggleTask()],
       [/^(#{1,6}) $/, () => document.execCommand('formatBlock', false, `<h${before.length - 1}>`)],
       [/^> $/, () => document.execCommand('formatBlock', false, '<blockquote>')],
