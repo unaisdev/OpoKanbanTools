@@ -9,6 +9,8 @@ const CARD_ATTR = 'data-okt-okr';
 /** The card passes the active filter. */
 const MATCH_ATTR = 'data-okt-okr-match';
 const LABEL_ATTR = 'data-okt-okr-label';
+/** Text of the badge drawn on the card's top-left corner (CSS `attr()`). */
+const BADGE_ATTR = 'data-okt-okr-badge';
 const ROOT_ATTR = 'data-okt-okr-filter';
 const COLOR_VAR = '--okt-okr';
 
@@ -125,10 +127,13 @@ export function mountOkrTasks(options: OkrTasksOptions): () => void {
     const value = objectives.join(' ');
     if (value) {
       if (card.getAttribute(CARD_ATTR) !== value) card.setAttribute(CARD_ATTR, value);
+      const badge = `OKR · ${objectives.join(' · ')}`;
+      if (card.getAttribute(BADGE_ATTR) !== badge) card.setAttribute(BADGE_ATTR, badge);
       const color = colorOf(objectives[0]!);
       if (card.style.getPropertyValue(COLOR_VAR) !== color) card.style.setProperty(COLOR_VAR, color);
     } else if (card.hasAttribute(CARD_ATTR)) {
       card.removeAttribute(CARD_ATTR);
+      card.removeAttribute(BADGE_ATTR);
       card.style.removeProperty(COLOR_VAR);
     }
     setMatch(card);
@@ -321,6 +326,7 @@ export function mountOkrTasks(options: OkrTasksOptions): () => void {
       .querySelectorAll<HTMLElement>(`[${CARD_ATTR}], [${LABEL_ATTR}], [${MATCH_ATTR}]`)
       .forEach((el) => {
         el.removeAttribute(CARD_ATTR);
+        el.removeAttribute(BADGE_ATTR);
         el.removeAttribute(LABEL_ATTR);
         el.removeAttribute(MATCH_ATTR);
         el.style.removeProperty(COLOR_VAR);

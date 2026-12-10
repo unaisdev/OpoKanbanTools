@@ -2,29 +2,39 @@
 
 /* ── OKR cards ────────────────────────────────────────────────────────── */
 
-/* A ring in the objective's color (the left border keeps the task color). */
+/* A ring in the objective's color, instead of the task color's left stripe. */
 html[data-okt-okr-highlight] .task[data-taskid][data-okt-okr] {
   position: relative;
+  border-left-width: 1px !important;
+  border-left-color: var(--okt-line, rgba(0, 0, 0, 0.08)) !important;
   box-shadow:
     0 0 0 2px color-mix(in srgb, var(--okt-okr) 70%, transparent),
     0 2px 8px color-mix(in srgb, var(--okt-okr) 22%, transparent) !important;
 }
 
-/* Target mark in the top-right corner. */
+/* Badge with the objective(s) on the top-left corner, over the border. */
 html[data-okt-okr-highlight] .task[data-taskid][data-okt-okr]::after {
-  content: '';
+  content: attr(data-okt-okr-badge);
+  /* On the timer's selected card KanbanFlow draws its dashed frame with
+     ::after (`inset: -2px`, dashed border) and the theme hides it: undo
+     both so the badge keeps its own box. */
+  display: block !important;
   position: absolute;
-  top: -7px;
-  right: -7px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, #fff 0 2px, transparent 2.5px),
-    radial-gradient(circle, var(--okt-okr) 0 4.5px, transparent 5px),
-    radial-gradient(circle, #fff 0 6px, transparent 6.5px),
-    var(--okt-okr);
+  inset: -8px auto auto 0;
+  margin: 0;
+  border: 0;
+  max-width: calc(100% - 10px);
+  box-sizing: border-box;
+  padding: 1px 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--okt-okr);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  color: #fff;
+  font: 600 10px/14px system-ui, -apple-system, 'Segoe UI', sans-serif;
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   pointer-events: none;
   z-index: 1;
 }

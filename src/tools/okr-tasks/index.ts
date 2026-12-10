@@ -29,7 +29,7 @@ registerTool({
       key: 'highlight',
       label: 'Resaltar las tarjetas OKR',
       description:
-        'Marco y diana del color del objetivo. Desactivado, solo se resalta la etiqueta okr:….',
+        'Marco del color del objetivo y badge arriba a la izquierda con el objetivo. Desactivado, solo se resalta la etiqueta okr:….',
       type: 'boolean',
       defaultValue: true,
     },
