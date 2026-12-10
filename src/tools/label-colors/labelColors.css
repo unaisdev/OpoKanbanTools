@@ -31,3 +31,42 @@
   margin-right: 1px;
   opacity: 0.7;
 }
+
+/* ── One row: card labels scroll sideways instead of wrapping ─────────── */
+
+html[data-okt-labels-row] .task .task-labels {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+html[data-okt-labels-row] .task .task-labels::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-okt-labels-row] .task .task-labels > .task-label {
+  flex: none;
+  max-width: none;
+}
+
+html[data-okt-labels-row] .task .task-labels[data-okt-fade='end'] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+
+html[data-okt-labels-row] .task .task-labels[data-okt-fade='start'] {
+  mask-image: linear-gradient(to right, transparent, #000 28px);
+}
+
+html[data-okt-labels-row] .task .task-labels[data-okt-fade='both'] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 28px,
+    #000 calc(100% - 28px),
+    transparent
+  );
+}

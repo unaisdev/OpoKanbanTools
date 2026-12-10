@@ -30,10 +30,19 @@ registerTool({
       type: 'boolean',
       defaultValue: true,
     },
+    {
+      key: 'singleRow',
+      label: 'Etiquetas en una sola fila',
+      description:
+        'Las etiquetas de cada tarjeta ocupan una fila; el resto se ve deslizando de lado (trackpad o Mayús + rueda).',
+      type: 'boolean',
+      defaultValue: false,
+    },
   ],
   mountBoard: ({ config }) =>
     mountLabelColors({
       mapping: parseMapping(config.mapping),
       sprintNumbers: config.sprintNumbers !== false,
+      singleRow: config.singleRow === true,
     }),
 });

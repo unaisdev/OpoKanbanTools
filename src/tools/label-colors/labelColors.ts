@@ -6,6 +6,10 @@ const LABEL_SELECTOR = '.task-label, .taskDetails-labels-item';
 const COLOR_VAR = '--okt-label-c';
 const ATTR = 'data-okt-label';
 const KIND_ATTR = 'data-okt-label-kind';
+const ROW_SELECTOR = '.task .task-labels';
+const ROW_ROOT_ATTR = 'data-okt-labels-row';
+/** Which edges of a one-row label strip hide labels: start | end | both. */
+const FADE_ATTR = 'data-okt-fade';
 
 /** Hues picked to stay distinct and readable on light and dark cards. */
 const PALETTE = [
@@ -28,6 +32,8 @@ export type LabelColorsOptions = {
   mapping: Map<string, string>;
   /** Numeric labels (`22`, `23`…) rendered as sprint tags. */
   sprintNumbers: boolean;
+  /** Card labels in one row that scrolls sideways instead of wrapping. */
+  singleRow: boolean;
 };
 
 /** `pr=#3b82f6, tp: #8b5cf6` → Map { pr → #3b82f6, tp → #8b5cf6 }. */
@@ -72,6 +78,7 @@ function labelText(el: HTMLElement): string {
 export function mountLabelColors({
   mapping,
   sprintNumbers,
+  singleRow,
 }: LabelColorsOptions): () => void {
   const removeStyle = mountStyle('label-colors-style', css);
 
@@ -102,9 +109,11 @@ export function mountLabelColors({
   };
 
   const unwatch = watchElements(LABEL_SELECTOR, (els) => els.forEach(decorate));
+  const unwatchRows = singleRow ? mountSingleRow() : () => {};
 
   return () => {
     unwatch();
+    unwatchRows();
     removeStyle();
     document
       .querySelectorAll<HTMLElement>(`[${ATTR}], [${KIND_ATTR}]`)
@@ -113,5 +122,56 @@ export function mountLabelColors({
         el.removeAttribute(KIND_ATTR);
         el.style.removeProperty(COLOR_VAR);
       });
+  };
+}
+
+/**
+ * One-row card labels: the strip scrolls sideways (trackpad, Shift + wheel)
+ * and fades on the edges that hide labels.
+ */
+function mountSingleRow(): () => void {
+  const root = document.documentElement;
+  root.setAttribute(ROW_ROOT_ATTR, '');
+
+  const updateFade = (row: HTMLElement): void => {
+    const max = row.scrollWidth - row.clientWidth;
+    const start = row.scrollLeft > 1;
+    const end = max > 1 && row.scrollLeft < max - 1;
+    const fade = start && end ? 'both' : start ? 'start' : end ? 'end' : '';
+    if ((row.getAttribute(FADE_ATTR) ?? '') === fade) return;
+    if (fade) row.setAttribute(FADE_ATTR, fade);
+    else row.removeAttribute(FADE_ATTR);
+  };
+
+  const updateAll = (): void =>
+    document.querySelectorAll<HTMLElement>(ROW_SELECTOR).forEach(updateFade);
+
+  // `scroll` does not bubble: listen in the capture phase.
+  const onScroll = (e: Event): void => {
+    const target = e.target;
+    if (target instanceof HTMLElement && target.matches(ROW_SELECTOR)) {
+      updateFade(target);
+    }
+  };
+
+  let resizeFrame = 0;
+  const onResize = (): void => {
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(updateAll);
+  };
+
+  const unwatch = watchElements(ROW_SELECTOR, (rows) => rows.forEach(updateFade));
+  document.addEventListener('scroll', onScroll, true);
+  window.addEventListener('resize', onResize);
+
+  return () => {
+    unwatch();
+    document.removeEventListener('scroll', onScroll, true);
+    window.removeEventListener('resize', onResize);
+    cancelAnimationFrame(resizeFrame);
+    root.removeAttribute(ROW_ROOT_ATTR);
+    document
+      .querySelectorAll(`[${FADE_ATTR}]`)
+      .forEach((el) => el.removeAttribute(FADE_ATTR));
   };
 }
