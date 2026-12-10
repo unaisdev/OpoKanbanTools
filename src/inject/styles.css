@@ -296,6 +296,11 @@ html.okt-quiet-menu .menu-wrapper {
 }
 
 /* Round buttons next to the open task's close (X) button (inject/taskHeader.ts). */
+/* Title wraps before the header buttons (width set by taskHeader.ts). */
+.taskDetails-main[data-okt-headbtns] .taskDetails-name {
+  padding-right: var(--okt-task-name-pad) !important;
+}
+
 .okt-task-headbtn {
   position: absolute;
   z-index: 1;

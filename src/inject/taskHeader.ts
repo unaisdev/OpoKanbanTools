@@ -10,6 +10,10 @@ export const TASK_CLOSE_SELECTOR = '.taskDetails-close';
 
 const BTN_CLASS = 'okt-task-headbtn';
 const GAP = 4;
+/** Space between the title and the leftmost header button. */
+const TITLE_GAP = 8;
+const TITLE_PAD_VAR = '--okt-task-name-pad';
+const TITLE_PAD_ATTR = 'data-okt-headbtns';
 
 function buttonsNextTo(close: HTMLElement): HTMLButtonElement[] {
   const parent = close.parentElement;
@@ -32,6 +36,28 @@ export function layoutTaskHeaderButtons(close: HTMLElement): void {
     btn.style.width = `${width}px`;
     btn.style.height = `${height}px`;
   });
+  reserveTitleSpace(close, buttons.length ? right + (width + GAP) * buttons.length + width : 0);
+}
+
+/**
+ * The title shares its container with the absolutely positioned buttons:
+ * pad it so it wraps before the leftmost one. `rowWidth` is measured from the
+ * container's right edge; the container's own right padding already counts.
+ */
+function reserveTitleSpace(close: HTMLElement, rowWidth: number): void {
+  const parent = close.parentElement;
+  if (!parent) return;
+  if (!rowWidth) {
+    parent.removeAttribute(TITLE_PAD_ATTR);
+    parent.style.removeProperty(TITLE_PAD_VAR);
+    return;
+  }
+  const own = parseFloat(getComputedStyle(parent).paddingRight) || 0;
+  const pad = `${Math.max(0, Math.ceil(rowWidth + TITLE_GAP - own))}px`;
+  if (parent.style.getPropertyValue(TITLE_PAD_VAR) !== pad) {
+    parent.style.setProperty(TITLE_PAD_VAR, pad);
+  }
+  if (!parent.hasAttribute(TITLE_PAD_ATTR)) parent.setAttribute(TITLE_PAD_ATTR, '');
 }
 
 /**

@@ -2,6 +2,7 @@ import { mountStyle, watchElements } from '@/src/inject/domWatcher';
 import {
   TASK_CLOSE_SELECTOR,
   ensureTaskHeaderButton,
+  layoutTaskHeaderButtons,
   removeTaskHeaderButtons,
 } from '@/src/inject/taskHeader';
 import css from './taskExpand.css?inline';
@@ -64,6 +65,10 @@ export function mountTaskExpand(options: TaskExpandOptions): () => void {
       btn.setAttribute('aria-label', btn.title);
       btn.setAttribute('aria-pressed', String(expanded));
     }
+    // The dialog's padding changes with its size: re-fit the title.
+    document
+      .querySelectorAll<HTMLElement>(TASK_CLOSE_SELECTOR)
+      .forEach(layoutTaskHeaderButtons);
   };
 
   const toggle = () => {
