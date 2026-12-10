@@ -520,6 +520,54 @@ html.okt-theme
   color: var(--okt-text-3);
 }
 
+/*
+ * Relations, board view: KanbanFlow hard-codes a translucent white board,
+ * white columns and #222 task names, unreadable in dark mode. The cards are
+ * `.task` elements, so they already get the board card look.
+ */
+html.okt-theme .relationBoardView-board {
+  background-color: var(--okt-surface-2);
+  border: 1px solid var(--okt-line);
+  border-radius: 12px;
+  margin: 0;
+  padding: 14px 14px 8px;
+}
+
+html.okt-theme .relationBoardView-board + .relationBoardView-board {
+  margin-top: 12px;
+}
+
+html.okt-theme .relationBoardView-boardName {
+  color: var(--okt-text);
+}
+
+html.okt-theme .relationBoardView-swimlaneName {
+  color: var(--okt-text-2);
+}
+
+html.okt-theme .relationBoardView-column {
+  background-color: var(--okt-column-bg);
+  border: 1px solid var(--okt-line);
+  border-radius: 10px;
+  gap: 6px;
+}
+
+html.okt-theme .relationBoardView-columnName {
+  color: var(--okt-text-3);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+  text-transform: uppercase;
+}
+
+html.okt-theme :is(.relationBoardView-task, .relationBoardView-taskName) {
+  color: var(--okt-text);
+}
+
+html.okt-theme .relationBoardView-relationDialog-relationType {
+  color: var(--okt-text-3);
+}
+
 /* ── Editing (inputs, selects, text editor) ────────────────────────────── */
 
 html.okt-theme
