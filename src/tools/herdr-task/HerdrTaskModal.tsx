@@ -3,7 +3,9 @@ import type { ToolModalProps } from '@/src/core/types';
 import { proposeBranch } from './branchName';
 import { herdrApi } from './client';
 import {
+  isValidBase,
   isValidBranch,
+  type BaseBranches,
   type BranchInfo,
   type HerdrAppResult,
   type HerdrLaunchResult,
@@ -35,6 +37,12 @@ type SuggestState =
   | { kind: 'done'; branch: string }
   | { kind: 'error'; message: string };
 
+type BasesState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'ready'; bases: BaseBranches }
+  | { kind: 'error'; message: string };
+
 type InfoState =
   | { kind: 'idle' }
   | { kind: 'loading' }
@@ -47,10 +55,20 @@ const SOURCE_HINT = {
   title: 'Sin etiqueta tp:, el tipo se deduce del título; descripción en inglés escrita por Claude.',
 } as const;
 
-/** Connector version that writes English branch names (`suggest-branch`). */
-const APP_HOST_VERSION = 3;
+const FALLBACK_BASE = 'origin/main';
 
-function describeBranch(info: BranchInfo): { text: string; tone: 'muted' | 'warn' | 'error' } {
+/** Connector version with the base branch (`list-branches`, `base`). */
+const APP_HOST_VERSION = 4;
+
+/** The branch already exists (worktree, local or remote): the base is not used. */
+function branchExists(info: BranchInfo): boolean {
+  return info.worktree || info.local || info.remote === true;
+}
+
+function describeBranch(
+  info: BranchInfo,
+  base: string,
+): { text: string; tone: 'muted' | 'warn' | 'error' } {
   if (info.isMain) {
     return { text: 'La rama está en el checkout principal: cámbiala allí antes.', tone: 'error' };
   }
@@ -61,15 +79,21 @@ function describeBranch(info: BranchInfo): { text: string; tone: 'muted' | 'warn
     return { text: `La rama existe en origin: se sigue en un worktree en ${info.path}.`, tone: 'warn' };
   }
   const unknown = info.remote === null ? ' (no se ha podido consultar origin)' : '';
-  return { text: `Rama nueva desde origin/main${unknown}: ${info.path}`, tone: 'muted' };
+  return { text: `Rama nueva desde ${base}${unknown}: ${info.path}`, tone: 'muted' };
 }
 
-const HOW_TEXT: Record<HerdrAppResult['how'], string> = {
-  existing: 'worktree que ya existía',
-  local: 'worktree nuevo de la rama local',
-  remote: 'worktree nuevo siguiendo la rama de origin',
-  new: 'rama y worktree nuevos desde origin/main',
-};
+function howText(result: HerdrAppResult): string {
+  switch (result.how) {
+    case 'existing':
+      return 'worktree que ya existía';
+    case 'local':
+      return 'worktree nuevo de la rama local';
+    case 'remote':
+      return 'worktree nuevo siguiendo la rama de origin';
+    case 'new':
+      return `rama y worktree nuevos desde ${result.base ?? FALLBACK_BASE}`;
+  }
+}
 
 export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
   const repoPath =
@@ -85,8 +109,9 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
   const [branch, setBranch] = useState(proposal.branch);
   const [info, setInfo] = useState<InfoState>({ kind: 'idle' });
   const [suggest, setSuggest] = useState<SuggestState>({ kind: 'idle' });
-  /** The person typed in the field: Claude's suggestion no longer replaces it. */
-  const [edited, setEdited] = useState(false);
+  const [bases, setBases] = useState<BasesState>({ kind: 'idle' });
+  /** Typed base; empty means origin's default branch. */
+  const [base, setBase] = useState('');
 
   const extensionId = browser.runtime.id;
   const installCommand = `./native-host/install.sh ${extensionId}`;
@@ -96,6 +121,10 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
   // Hosts installed before the app mode / English branch names.
   const outdatedHost = host.kind === 'ready' && host.version < APP_HOST_VERSION;
   const hostReady = host.kind === 'ready' && !(target === 'app' && outdatedHost);
+  const defaultBase = bases.kind === 'ready' ? bases.bases.default : FALLBACK_BASE;
+  const effectiveBase = base.trim() || defaultBase;
+  const baseValid = isValidBase(effectiveBase);
+  const baseKnown = bases.kind !== 'ready' || bases.bases.branches.includes(effectiveBase);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,31 +153,39 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
     };
   }, []);
 
-  // English description for the branch, written by Claude through the host.
+  // Bases for a new branch: origin's branches (fetched) and the local ones.
   useEffect(() => {
-    if (target !== 'app' || !hostReady || proposal.source === 'link' || !task.title.trim()) {
-      return;
-    }
+    if (target !== 'app' || !hostReady) return;
     let cancelled = false;
-    setSuggest({ kind: 'loading' });
+    setBases({ kind: 'loading' });
     herdrApi
-      .suggestBranch(task.title, task.descriptionText)
+      .listBranches(repoPath)
       .then((res) => {
-        if (cancelled) return;
-        const suggested = `${proposal.prefix}${res.description}`;
-        setSuggest({ kind: 'done', branch: suggested });
-        setBranch((current) => (current === proposal.branch ? suggested : current));
+        if (!cancelled) setBases({ kind: 'ready', bases: res });
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setSuggest({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
+          setBases({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
         }
       });
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- strings, not the task object
-  }, [target, hostReady, proposal.source, proposal.prefix, proposal.branch, task.title, task.descriptionText]);
+  }, [target, hostReady, repoPath]);
+
+  /** English description for the branch, written by Claude through the host. */
+  async function generateBranch() {
+    if (!hostReady || suggest.kind === 'loading' || !task.title.trim()) return;
+    setSuggest({ kind: 'loading' });
+    try {
+      const res = await herdrApi.suggestBranch(task.title, task.descriptionText);
+      const suggested = `${proposal.prefix}${res.description}`;
+      setSuggest({ kind: 'done', branch: suggested });
+      setBranch(suggested);
+    } catch (err) {
+      setSuggest({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
+    }
+  }
 
   // What creating the worktree of this branch would do (debounced).
   useEffect(() => {
@@ -178,19 +215,27 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
 
   const branchBlocked =
     info.kind === 'ready' && (info.info.isMain || info.info.pathTaken);
+  // The base only matters for a new branch.
+  const usesBase = !(info.kind === 'ready' && branchExists(info.info));
+  const baseBlocked = usesBase && !baseValid;
   const canRun =
     !!task.taskId &&
     hostReady &&
     launch.kind !== 'running' &&
     (target === 'tui' ||
-      (branchValid && !branchBlocked && (suggest.kind !== 'loading' || edited)));
+      (branchValid && !branchBlocked && !baseBlocked && suggest.kind !== 'loading'));
 
   async function run() {
     if (!task.taskId || !canRun) return;
     setLaunch({ kind: 'running' });
     try {
       if (target === 'app') {
-        const result = await herdrApi.launchApp(task.taskId, repoPath, trimmedBranch);
+        const result = await herdrApi.launchApp(
+          task.taskId,
+          repoPath,
+          trimmedBranch,
+          effectiveBase,
+        );
         setLaunch({ kind: 'done-app', result });
       } else {
         const result = await herdrApi.launch(task.taskId, repoPath);
@@ -212,7 +257,8 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
   }
 
   const done = launch.kind === 'done-app' || launch.kind === 'done-tui';
-  const branchStatus = info.kind === 'ready' ? describeBranch(info.info) : null;
+  const branchStatus = info.kind === 'ready' ? describeBranch(info.info, effectiveBase) : null;
+  const busy = launch.kind === 'running';
 
   return (
     <div className={styles.root}>
@@ -236,31 +282,43 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
           <label className={styles.sectionTitle} htmlFor="okt-herdr-branch">
             Rama
           </label>
-          <input
-            id="okt-herdr-branch"
-            className={styles.input}
-            value={branch}
-            spellCheck={false}
-            autoComplete="off"
-            disabled={launch.kind === 'running'}
-            onChange={(e) => {
-              setEdited(true);
-              setBranch(e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void run();
-            }}
-          />
+          <div className={styles.inputRow}>
+            <input
+              id="okt-herdr-branch"
+              className={styles.input}
+              value={branch}
+              spellCheck={false}
+              autoComplete="off"
+              disabled={busy || suggest.kind === 'loading'}
+              onChange={(e) => setBranch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void run();
+              }}
+            />
+            <button
+              type="button"
+              className={styles.button}
+              disabled={!hostReady || busy || suggest.kind === 'loading' || !task.title.trim()}
+              title="Claude escribe la descripción en inglés a partir del título y la descripción de la tarea"
+              onClick={() => void generateBranch()}
+            >
+              {suggest.kind === 'loading' ? (
+                <>
+                  <span className={styles.spinner} />
+                  Generando…
+                </>
+              ) : (
+                'Generar en inglés'
+              )}
+            </button>
+          </div>
           {!branchValid && trimmedBranch ? (
             <p className={styles.fieldError}>Nombre de rama no válido.</p>
-          ) : suggest.kind === 'loading' && !edited ? (
-            <p className={styles.muted}>
-              <span className={styles.spinner} />
-              Claude está escribiendo la descripción en inglés…
-            </p>
-          ) : suggest.kind === 'error' && !edited ? (
+          ) : suggest.kind === 'loading' ? (
+            <p className={styles.muted}>Claude está escribiendo la descripción en inglés…</p>
+          ) : suggest.kind === 'error' ? (
             <p className={styles.fieldWarn}>
-              No se ha podido traducir ({suggest.message}). Escribe la descripción en inglés.
+              No se ha podido generar ({suggest.message}). Escribe la descripción en inglés.
             </p>
           ) : (
             <p className={styles.muted}>
@@ -268,7 +326,9 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
                 ? SOURCE_HINT.link
                 : suggest.kind === 'done' && trimmedBranch === suggest.branch
                   ? SOURCE_HINT[proposal.source]
-                  : 'Formato: tipo/ámbito-descripción en inglés (fix/app-…, feat/web-…).'}
+                  : trimmedBranch === proposal.branch
+                    ? 'Descripción sacada del título: pulsa «Generar en inglés» para que Claude la escriba en inglés.'
+                    : 'Formato: tipo/ámbito-descripción en inglés (fix/app-…, feat/web-…).'}
             </p>
           )}
           {info.kind === 'loading' ? (
@@ -291,6 +351,56 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
             </p>
           ) : null}
           {info.kind === 'error' ? <p className={styles.fieldError}>{info.message}</p> : null}
+        </div>
+      ) : null}
+
+      {target === 'app' ? (
+        <div className={styles.section}>
+          <label className={styles.sectionTitle} htmlFor="okt-herdr-base">
+            Base
+          </label>
+          <input
+            id="okt-herdr-base"
+            className={styles.input}
+            list="okt-herdr-bases"
+            value={base}
+            placeholder={defaultBase}
+            spellCheck={false}
+            autoComplete="off"
+            disabled={busy}
+            onChange={(e) => setBase(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void run();
+            }}
+          />
+          <datalist id="okt-herdr-bases">
+            {bases.kind === 'ready'
+              ? bases.bases.branches.map((name) => <option key={name} value={name} />)
+              : null}
+          </datalist>
+          {bases.kind === 'loading' ? (
+            <p className={styles.muted}>
+              <span className={styles.spinner} />
+              Actualizando las ramas de origin…
+            </p>
+          ) : bases.kind === 'error' ? (
+            <p className={styles.fieldWarn}>
+              No se han podido listar las ramas ({bases.message}). Escribe la base a mano.
+            </p>
+          ) : !usesBase ? (
+            <p className={styles.muted}>La rama ya existe: se abre tal cual, sin usar la base.</p>
+          ) : !baseValid ? (
+            <p className={styles.fieldError}>Nombre de rama base no válido.</p>
+          ) : !baseKnown ? (
+            <p className={styles.fieldWarn}>
+              {effectiveBase} no está entre las ramas recientes; al crear la rama se comprueba que
+              exista (las remotas van con origin/).
+            </p>
+          ) : (
+            <p className={styles.muted}>
+              Rama de la que parte la nueva; vacía, {defaultBase}. Escribe para buscar.
+            </p>
+          )}
         </div>
       ) : null}
 
@@ -376,8 +486,8 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
             </>
           ) : (
             <>
-              Space <code>{launch.result.branch}</code> abierto en Herdr ({HOW_TEXT[launch.result.how]}
-              ) con Claude y el setup en marcha. Cambia a Herdr para seguir.
+              Space <code>{launch.result.branch}</code> abierto en Herdr ({howText(launch.result)})
+              con Claude y el setup en marcha. Cambia a Herdr para seguir.
             </>
           )}
           <div className={styles.mono}>{launch.result.path}</div>

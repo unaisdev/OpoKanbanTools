@@ -1,7 +1,8 @@
 /**
  * Background side of "Abrir en Herdr": talks to the local native messaging
- * host (Herdr app: `branchInfo`, `appTask`; Herdr TUI: `herdrTask`) (`native-host/okt_herdr_host.py`, installed with
- * `native-host/install.sh <extension-id>`).
+ * host (`native-host/okt_herdr_host.py`, installed with
+ * `native-host/install.sh <extension-id>`). Herdr app: `listBranches`,
+ * `suggestBranch`, `branchInfo`, `appTask`; Herdr TUI: `herdrTask`.
  */
 
 export const NATIVE_HOST = 'com.opokanbantools.herdr';
@@ -19,8 +20,10 @@ export type HerdrAppResult = {
   space: string | null;
   path: string;
   branch: string;
-  /** existing worktree | local branch | remote branch | new from origin/main */
+  /** existing worktree | local branch | remote branch | new from `base` */
   how: 'existing' | 'local' | 'remote' | 'new';
+  /** Start point of a new branch (`how: 'new'`), otherwise null. */
+  base: string | null;
   /** An open space of that worktree was shown instead of a new one. */
   reused: boolean;
   url: string;
@@ -40,10 +43,21 @@ export type BranchInfo = {
   pathTaken: boolean;
 };
 
+/** Possible bases for a new branch: `origin/<name>` or local `<name>`. */
+export type BaseBranches = {
+  /** Most recently committed first. */
+  branches: string[];
+  /** origin's default branch, e.g. `origin/main`. */
+  default: string;
+};
+
 export type HostPing = {
   version: number;
   herdr: string | null;
-  /** Herdr desktop app CLI; missing on hosts older than version 2 (3: English branch names). */
+  /**
+   * Herdr desktop app CLI; missing on hosts older than version 2
+   * (3: English branch names; 4: base branch, list-branches).
+   */
   herdrApp?: string | null;
 };
 
@@ -58,6 +72,11 @@ export function isValidBranch(branch: string): boolean {
   );
 }
 
+/** `origin/<branch>` or a local `<branch>`. */
+export function isValidBase(base: string): boolean {
+  return isValidBranch(base.startsWith('origin/') ? base.slice('origin/'.length) : base);
+}
+
 function taskIdOf(payload: Record<string, unknown>): string {
   const taskId = String(payload.taskId ?? '');
   if (!/^[A-Za-z0-9]{4,64}$/.test(taskId)) throw new Error('ID de tarea no válido.');
@@ -68,6 +87,12 @@ function branchOf(payload: Record<string, unknown>): string {
   const branch = String(payload.branch ?? '').trim();
   if (!isValidBranch(branch)) throw new Error('Nombre de rama no válido.');
   return branch;
+}
+
+function baseOf(payload: Record<string, unknown>): string {
+  const base = String(payload.base ?? '').trim();
+  if (!isValidBase(base)) throw new Error('Rama base no válida.');
+  return base;
 }
 
 type HostReply = { ok: true; data: unknown } | { ok: false; error: string };
@@ -122,6 +147,11 @@ export async function handleNativeAction(
         title: String(payload.title ?? '').slice(0, 300),
         description: String(payload.description ?? '').slice(0, 600),
       }) as Promise<{ description: string }>;
+    case 'listBranches':
+      return send({
+        action: 'list-branches',
+        repoPath: String(payload.repoPath ?? ''),
+      }) as Promise<BaseBranches>;
     case 'branchInfo':
       return send({
         action: 'branch-info',
@@ -134,6 +164,7 @@ export async function handleNativeAction(
         taskId: taskIdOf(payload),
         repoPath: String(payload.repoPath ?? ''),
         branch: branchOf(payload),
+        base: baseOf(payload),
       }) as Promise<HerdrAppResult>;
     default:
       throw new Error(`Acción desconocida: ${action}`);

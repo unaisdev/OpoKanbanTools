@@ -20,11 +20,17 @@ Actions:
       -> {"description": "share-button-test-failure"}: 2-6 English words in
       kebab-case for the branch, written by `claude -p` (Haiku, no tools, no
       MCP servers). The extension adds `type/scope-` from the labels.
-  {"action": "app-task", "taskId": "<id>", "repoPath": "...", "branch": "fix/app-foo"}
+  {"action": "list-branches", "repoPath": "..."}
+      -> {"branches": ["origin/main", "origin/feature/x", "my-local", ...],
+      "default": "origin/main"}: possible bases for a new branch, after a
+      `git fetch --prune origin` (skipped if it fails), most recent first.
+  {"action": "app-task", "taskId": "<id>", "repoPath": "...", "branch": "fix/app-foo",
+   "base": "origin/main"}
       Creates (or reuses) the git worktree of `branch` in the Herdr app's
       worktree folder (`<worktrees.directory>/<repo>/<branch, / -> ->`): a new
-      branch starts from origin/main without upstream; an existing local or
-      remote branch is checked out. Then opens a space for it in the Herdr app
+      branch starts from `base` (a remote `origin/<branch>`, fetched first, or
+      a local branch; default origin/main) without upstream; an existing local
+      or remote branch is checked out and `base` is ignored. Then opens a space for it in the Herdr app
       with Claude and, beside it, a pane that copies the local files and
       dependencies from the main checkout, runs `yarn install` and starts
       Metro (setup-worktree.sh). An existing space of that worktree is shown.
@@ -51,7 +57,7 @@ import subprocess
 import sys
 import time
 
-VERSION = 3
+VERSION = 4
 # Replaced by install.sh with absolute paths (Chrome starts hosts with a
 # minimal PATH).
 HERDR_PATH = "__HERDR_PATH__"
@@ -332,15 +338,67 @@ def branch_info(msg):
     }
 
 
-def ensure_worktree(repo, branch):
-    """Returns (path, how): how is existing | local | remote | new."""
+def default_base(repo):
+    proc = git(repo, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD", check=False)
+    head = proc.stdout.strip()
+    return head if proc.returncode == 0 and head.startswith("origin/") else "origin/main"
+
+
+def list_branches(msg):
+    repo = main_checkout(msg)
+    # Fresh remote branches; offline or without access, the known ones.
+    git(repo, "fetch", "-q", "--prune", "origin", timeout=60, check=False)
+    out = git(
+        repo,
+        "for-each-ref",
+        "--sort=-committerdate",
+        "--format=%(refname)",
+        "refs/remotes/origin",
+        "refs/heads",
+    ).stdout
+    branches = []
+    for ref in out.splitlines():
+        if ref.startswith("refs/remotes/origin/"):
+            name = "origin/" + ref[len("refs/remotes/origin/"):]
+            if name == "origin/HEAD":
+                continue
+        elif ref.startswith("refs/heads/"):
+            name = ref[len("refs/heads/"):]
+        else:
+            continue
+        branches.append(name)
+    default = default_base(repo)
+    if default in branches:
+        branches.remove(default)
+        branches.insert(0, default)
+    return {"branches": branches[:500], "default": default}
+
+
+def resolve_base(repo, base):
+    """Start point of a new branch: `origin/<name>` (fetched) or a local branch."""
+    base = str(base or "").strip() or default_base(repo)
+    remote = base.startswith("origin/")
+    name = base[len("origin/"):] if remote else base
+    valid_branch(repo, {"branch": name})
+    if remote:
+        if has_remote_branch(repo, name) is False:
+            raise HostError(f"La base {base} no existe en origin.")
+        git(repo, "fetch", "-q", "origin", f"+refs/heads/{name}:refs/remotes/origin/{name}", timeout=120)
+        return base, f"refs/remotes/origin/{name}"
+    if not has_local_branch(repo, name):
+        raise HostError(f"La base {base} no es una rama local (para una remota usa origin/{name}).")
+    return base, f"refs/heads/{name}"
+
+
+def ensure_worktree(repo, branch, base=None):
+    """Returns (path, how, base): how is existing | local | remote | new."""
     worktree = existing_worktree(repo, branch)
     if worktree:
         if worktree == repo:
             raise HostError(f"La rama {branch} está en el checkout principal; cámbiala allí antes de abrir un worktree.")
         if not os.path.isdir(worktree):
             raise HostError(f"git tiene registrado un worktree de {branch} en {worktree} pero la carpeta no existe (git worktree prune).")
-        return worktree, "existing"
+        return worktree, "existing", None
 
     path = os.path.join(worktrees_dir(), os.path.basename(repo), branch.replace("/", "-"))
     if os.path.exists(path):
@@ -349,17 +407,17 @@ def ensure_worktree(repo, branch):
 
     if has_local_branch(repo, branch):
         git(repo, "worktree", "add", path, branch, timeout=120)
-        return path, "local"
+        return path, "local", None
 
-    git(repo, "fetch", "-q", "origin", "main", timeout=120)
     if has_remote_branch(repo, branch):
         git(repo, "fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}", timeout=120)
         git(repo, "worktree", "add", "--track", "-b", branch, path, f"origin/{branch}", timeout=120)
-        return path, "remote"
+        return path, "remote", None
 
-    # New branch: from origin/main, without following it (the PR sets its own upstream).
-    git(repo, "worktree", "add", "--no-track", "-b", branch, path, "origin/main", timeout=120)
-    return path, "new"
+    # New branch: from the base, without following it (the PR sets its own upstream).
+    base, start = resolve_base(repo, base)
+    git(repo, "worktree", "add", "--no-track", "-b", branch, path, start, timeout=120)
+    return path, "new", base
 
 
 def app_task(msg):
@@ -369,13 +427,13 @@ def app_task(msg):
     url = f"https://kanbanflow.com/t/{task_id}"
 
     spaces = app_spaces()  # also opens the app before touching git
-    path, how = ensure_worktree(repo, branch)
+    path, how, base = ensure_worktree(repo, branch, msg.get("base"))
 
     for space in spaces:
         folder = space.get("folder")
         if folder and os.path.realpath(folder) == path and not space.get("machine"):
             app_do("space.select", id=space["id"])
-            return {"space": space["id"], "path": path, "branch": branch, "how": how, "reused": True, "url": url}
+            return {"space": space["id"], "path": path, "branch": branch, "how": how, "base": base, "reused": True, "url": url}
 
     shell = login_shell()
     # No name: like the app's own New worktree, the space is called after its
@@ -407,6 +465,7 @@ def app_task(msg):
         "path": path,
         "branch": branch,
         "how": how,
+        "base": base,
         "reused": False,
         "url": url,
     }
@@ -527,6 +586,8 @@ def main():
             })
         elif action == "suggest-branch":
             send_message({"ok": True, "data": suggest_branch(msg)})
+        elif action == "list-branches":
+            send_message({"ok": True, "data": list_branches(msg)})
         elif action == "branch-info":
             send_message({"ok": True, "data": branch_info(msg)})
         elif action == "app-task":

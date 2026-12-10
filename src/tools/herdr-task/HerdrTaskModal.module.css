@@ -178,3 +178,19 @@
 .section label.sectionTitle {
   display: block;
 }
+
+.inputRow {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.inputRow .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.inputRow .button {
+  flex: none;
+  white-space: nowrap;
+}

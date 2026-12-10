@@ -1,4 +1,10 @@
-import type { BranchInfo, HerdrAppResult, HerdrLaunchResult, HostPing } from './nativeHost';
+import type {
+  BaseBranches,
+  BranchInfo,
+  HerdrAppResult,
+  HerdrLaunchResult,
+  HostPing,
+} from './nativeHost';
 
 type Response = { ok: true; data: unknown } | { ok: false; error: string };
 
@@ -20,9 +26,11 @@ export const herdrApi = {
   /** English kebab-case description for the branch, written by `claude -p`. */
   suggestBranch: (title: string, description: string) =>
     call<{ description: string }>('suggestBranch', { title, description }),
+  /** Bases for a new branch (fetches origin first). */
+  listBranches: (repoPath: string) => call<BaseBranches>('listBranches', { repoPath }),
   branchInfo: (repoPath: string, branch: string) =>
     call<BranchInfo>('branchInfo', { repoPath, branch }),
-  /** Herdr app: worktree of `branch` + space with Claude and setup/Metro. */
-  launchApp: (taskId: string, repoPath: string, branch: string) =>
-    call<HerdrAppResult>('appTask', { taskId, repoPath, branch }),
+  /** Herdr app: worktree of `branch` (new ones from `base`) + space with Claude and setup/Metro. */
+  launchApp: (taskId: string, repoPath: string, branch: string, base: string) =>
+    call<HerdrAppResult>('appTask', { taskId, repoPath, branch, base }),
 };
