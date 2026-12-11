@@ -12,6 +12,7 @@ import './estimate-summary';
 import './pr-status';
 import './compact-done';
 import './task-expand';
+import './collapsible-sections';
 import './task-link';
 import './herdr-task';
 import './wysiwyg-editor';
