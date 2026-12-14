@@ -9,8 +9,9 @@ it. One JSON message in, one JSON reply out (Chrome's length-prefixed stdio).
 
 Actions:
   {"action": "ping"}
-      -> {"ok": true, "data": {"version": 2, "herdr": "/path/to/herdr" | null,
-                               "herdrApp": "/path/to/herdr-app" | null}}
+      -> {"ok": true, "data": {"version": 5, "herdr": "/path/to/herdr" | null,
+                               "herdrApp": "/path/to/herdr-app" | null,
+                               "orca": "/path/to/orca" | null}}
 
   Herdr app (desktop window, herdr-core):
   {"action": "branch-info", "repoPath": "...", "branch": "fix/app-foo"}
@@ -35,6 +36,15 @@ Actions:
       dependencies from the main checkout, runs `yarn install` and starts
       Metro (setup-worktree.sh). An existing space of that worktree is shown.
 
+  Orca (same branch dialog as the Herdr app; Orca owns the worktree):
+  {"action": "orca-task", "taskId": "<id>", "repoPath": "...", "branch": "fix/app-foo",
+   "base": "origin/main"}
+      If Orca already has a worktree of `branch`, it is shown. Otherwise Orca
+      creates one (`orca worktree create`) from the local branch, from origin,
+      or from `base` when the branch is new. Does not use Herdr's worktree
+      folder or setup-worktree.sh. A branch checked out in the main checkout
+      or in another manager's worktree is refused.
+
   Herdr TUI (herdr server):
   {"action": "herdr-task", "taskId": "<KanbanFlow id>", "repoPath": "~/Workspace/react-web-app"}
       Opens a new tab in the Herdr workspace of `repoPath` (main checkout; a
@@ -57,11 +67,12 @@ import subprocess
 import sys
 import time
 
-VERSION = 4
+VERSION = 5
 # Replaced by install.sh with absolute paths (Chrome starts hosts with a
 # minimal PATH).
 HERDR_PATH = "__HERDR_PATH__"
 HERDR_APP_PATH = "__HERDR_APP_PATH__"
+ORCA_PATH = "__ORCA_PATH__"
 EXTRA_PATH = ["~/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"]
 APP_CANDIDATES = [
     "~/.local/bin/herdr-app",
@@ -573,6 +584,185 @@ def herdr_task(msg):
     return {"workspace": workspace, "tab": tab, "pane": pane, "agent": name, "url": url}
 
 
+# --- Orca -------------------------------------------------------------------
+
+
+ORCA_CANDIDATES = [
+    "/Applications/Orca.app/Contents/Resources/bin/orca",
+    "~/Applications/Orca.app/Contents/Resources/bin/orca",
+]
+
+
+def orca_bin():
+    if ORCA_PATH and not ORCA_PATH.startswith("__") and os.path.exists(ORCA_PATH):
+        return ORCA_PATH
+    for candidate in ORCA_CANDIDATES:
+        path = os.path.expanduser(candidate)
+        if os.path.exists(path):
+            return path
+    path = os.pathsep.join([os.path.expanduser(p) for p in EXTRA_PATH] + [os.environ.get("PATH", "")])
+    return shutil.which("orca", path=path)
+
+
+def orca(*args, timeout=180):
+    binary = orca_bin()
+    if not binary:
+        raise HostError("No se encuentra el comando orca en este equipo.")
+    try:
+        proc = subprocess.run(
+            [binary, *args, "--json"], capture_output=True, text=True, timeout=timeout
+        )
+    except subprocess.TimeoutExpired:
+        raise HostError(f"orca {' '.join(args[:3])} no respondió a tiempo.")
+    out = proc.stdout.strip()
+    try:
+        data = json.loads(out) if out else {}
+    except json.JSONDecodeError:
+        data = {}
+    if proc.returncode != 0 or data.get("ok") is False:
+        err = data.get("error")
+        detail = None
+        if isinstance(err, dict):
+            payload = err.get("data") if isinstance(err.get("data"), dict) else {}
+            steps = payload.get("nextSteps") if isinstance(payload.get("nextSteps"), list) else []
+            detail = steps[0] if steps else err.get("message") or err.get("code")
+        if not detail:
+            detail = proc.stderr.strip() or out or f"código {proc.returncode}"
+        raise HostError(f"orca: {detail}")
+    return data.get("result", data)
+
+
+def ensure_orca_open():
+    try:
+        orca("status", timeout=20)
+    except HostError:
+        orca("open", timeout=60)
+        orca("status", timeout=30)
+
+
+def orca_worktrees(repo):
+    try:
+        result = orca("worktree", "list", "--repo", f"path:{repo}", "--limit", "200", timeout=40)
+    except HostError as err:
+        text = str(err).lower()
+        if "not found" in text or "selector" in text or "no orca" in text:
+            return []
+        raise
+    items = result.get("worktrees") if isinstance(result, dict) else None
+    return items if isinstance(items, list) else []
+
+
+def orca_item_branch(item):
+    branch = item.get("branch") or (item.get("git") or {}).get("branch") or ""
+    return branch
+
+
+def orca_item_path(item):
+    raw = item.get("path") or (item.get("git") or {}).get("path") or ""
+    return os.path.realpath(raw) if raw else ""
+
+
+def orca_result_path(result):
+    if not isinstance(result, dict):
+        return None
+    for key in ("worktree", "created"):
+        node = result.get(key)
+        if isinstance(node, dict) and node.get("path"):
+            return node["path"]
+    return result.get("path")
+
+
+def orca_task(msg):
+    task_id = valid_task_id(msg)
+    repo = main_checkout(msg)
+    branch = valid_branch(repo, msg)
+    url = f"https://kanbanflow.com/t/{task_id}"
+    ref = f"refs/heads/{branch}"
+
+    ensure_orca_open()
+    git_path = existing_worktree(repo, branch)
+    if git_path == repo:
+        raise HostError(
+            f"La rama {branch} está en el checkout principal; cámbiala allí antes de abrir un worktree."
+        )
+
+    match = None
+    for item in orca_worktrees(repo):
+        if not isinstance(item, dict):
+            continue
+        item_path = orca_item_path(item)
+        if orca_item_branch(item) == ref or (git_path and item_path == git_path):
+            match = item
+            break
+
+    if match is not None:
+        path = orca_item_path(match)
+        if not path or path == repo or match.get("isMainWorktree") or (match.get("git") or {}).get("isMainWorktree"):
+            raise HostError(
+                f"La rama {branch} está en el checkout principal; cámbiala allí antes de abrir un worktree."
+            )
+        orca("worktree", "activate", "--worktree", f"path:{path}", timeout=60)
+        return {
+            "space": None,
+            "path": path,
+            "branch": branch,
+            "how": "existing",
+            "base": None,
+            "reused": True,
+            "url": url,
+        }
+
+    if git_path:
+        raise HostError(
+            f"La rama {branch} ya está en {git_path}, que no es un worktree de Orca. "
+            "Suéltala allí antes de abrirla en Orca."
+        )
+
+    how = "new"
+    base_used = None
+    create_args = [
+        "worktree", "create",
+        "--repo", f"path:{repo}",
+        "--name", branch.replace("/", "-"),
+        "--branch", branch,
+        "--no-parent",
+        "--activate",
+        "--setup", "run",
+        "--comment", url,
+    ]
+    if has_local_branch(repo, branch):
+        how = "local"
+    else:
+        remote = has_remote_branch(repo, branch)
+        if remote is None:
+            raise HostError("No se ha podido consultar origin para saber si la rama ya existe.")
+        if remote:
+            git(
+                repo, "fetch", "-q", "origin",
+                f"+refs/heads/{branch}:refs/remotes/origin/{branch}",
+                timeout=120,
+            )
+            git(repo, "branch", "--track", branch, f"origin/{branch}", timeout=60)
+            how = "remote"
+        else:
+            base_used, _start = resolve_base(repo, msg.get("base"))
+            create_args.extend(["--base-branch", base_used])
+
+    created = orca(*create_args, timeout=300)
+    path = orca_result_path(created) or existing_worktree(repo, branch)
+    if not path:
+        raise HostError("Orca ha creado el worktree pero no ha devuelto su ruta.")
+    return {
+        "space": None,
+        "path": path,
+        "branch": branch,
+        "how": how,
+        "base": base_used,
+        "reused": False,
+        "url": url,
+    }
+
+
 def main():
     try:
         msg = read_message()
@@ -582,7 +772,12 @@ def main():
         if action == "ping":
             send_message({
                 "ok": True,
-                "data": {"version": VERSION, "herdr": herdr_bin(), "herdrApp": herdr_app_bin()},
+                "data": {
+                    "version": VERSION,
+                    "herdr": herdr_bin(),
+                    "herdrApp": herdr_app_bin(),
+                    "orca": orca_bin(),
+                },
             })
         elif action == "suggest-branch":
             send_message({"ok": True, "data": suggest_branch(msg)})
@@ -592,6 +787,8 @@ def main():
             send_message({"ok": True, "data": branch_info(msg)})
         elif action == "app-task":
             send_message({"ok": True, "data": app_task(msg)})
+        elif action == "orca-task":
+            send_message({"ok": True, "data": orca_task(msg)})
         elif action == "herdr-task":
             send_message({"ok": True, "data": herdr_task(msg)})
         else:

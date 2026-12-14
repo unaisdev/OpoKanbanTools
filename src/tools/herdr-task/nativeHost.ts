@@ -1,8 +1,9 @@
 /**
- * Background side of "Abrir en Herdr": talks to the local native messaging
+ * Background side of Abrir: talks to the local native messaging
  * host (`native-host/okt_herdr_host.py`, installed with
  * `native-host/install.sh <extension-id>`). Herdr app: `listBranches`,
- * `suggestBranch`, `branchInfo`, `appTask`; Herdr TUI: `herdrTask`.
+ * `suggestBranch`, `branchInfo`, `appTask`; Herdr TUI: `herdrTask`;
+ * Orca: `orcaTask` (same branch dialog as the Herdr app).
  */
 
 export const NATIVE_HOST = 'com.opokanbantools.herdr';
@@ -56,9 +57,11 @@ export type HostPing = {
   herdr: string | null;
   /**
    * Herdr desktop app CLI; missing on hosts older than version 2
-   * (3: English branch names; 4: base branch, list-branches).
+   * (3: English branch names; 4: base branch, list-branches; 5: Orca).
    */
   herdrApp?: string | null;
+  /** Orca CLI; missing on hosts older than version 5. */
+  orca?: string | null;
 };
 
 /** Mirrors the host's check; git check-ref-format runs there too. */
@@ -161,6 +164,14 @@ export async function handleNativeAction(
     case 'appTask':
       return send({
         action: 'app-task',
+        taskId: taskIdOf(payload),
+        repoPath: String(payload.repoPath ?? ''),
+        branch: branchOf(payload),
+        base: baseOf(payload),
+      }) as Promise<HerdrAppResult>;
+    case 'orcaTask':
+      return send({
+        action: 'orca-task',
         taskId: taskIdOf(payload),
         repoPath: String(payload.repoPath ?? ''),
         branch: branchOf(payload),
