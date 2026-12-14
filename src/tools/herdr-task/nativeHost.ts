@@ -52,6 +52,17 @@ export type BaseBranches = {
   default: string;
 };
 
+export type KnownRepo = {
+  path: string;
+  name: string;
+  remote: string;
+};
+
+export type RepoList = {
+  repos: KnownRepo[];
+  orca: string | null;
+};
+
 export type HostPing = {
   version: number;
   herdr: string | null;
@@ -150,6 +161,11 @@ export async function handleNativeAction(
         title: String(payload.title ?? '').slice(0, 300),
         description: String(payload.description ?? '').slice(0, 600),
       }) as Promise<{ description: string }>;
+    case 'listRepos':
+      return send({
+        action: 'list-repos',
+        orcaPath: String(payload.orcaPath ?? ''),
+      }) as Promise<RepoList>;
     case 'listBranches':
       return send({
         action: 'list-branches',
@@ -176,6 +192,7 @@ export async function handleNativeAction(
         repoPath: String(payload.repoPath ?? ''),
         branch: branchOf(payload),
         base: baseOf(payload),
+        orcaPath: String(payload.orcaPath ?? ''),
       }) as Promise<HerdrAppResult>;
     default:
       throw new Error(`Acción desconocida: ${action}`);
