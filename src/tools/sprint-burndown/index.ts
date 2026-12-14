@@ -20,7 +20,7 @@ registerTool({
   id: TOOL_ID,
   name: 'Burndown del sprint',
   description:
-    'En la cabecera del tablero, lo que queda del sprint con una minigráfica y si vais por delante o por detrás de lo ideal. Clic para ver la gráfica completa día a día.',
+    'En la cabecera del tablero, lo que queda del sprint con una minigráfica y si vais por delante o por detrás de lo ideal. Clic para ver la gráfica completa día a día, del equipo o de cada persona.',
   icon: burnIcon,
   defaultEnabled: false,
   settingsFields: [
@@ -55,6 +55,25 @@ registerTool({
       ],
     },
     {
+      key: 'chip',
+      label: 'En la cabecera',
+      description: 'El panel muestra siempre el equipo y el burndown de cada persona.',
+      type: 'select',
+      defaultValue: 'team',
+      options: [
+        { value: 'team', label: 'Burndown del equipo' },
+        { value: 'me', label: 'Mi burndown' },
+      ],
+    },
+    {
+      key: 'split',
+      label: 'Repartir tareas compartidas',
+      description:
+        'En el burndown por persona, una tarea con varios miembros se divide entre ellos (si no, cuenta entera para cada uno).',
+      type: 'boolean',
+      defaultValue: false,
+    },
+    {
       key: 'swimlanes',
       label: 'Carriles',
       description: 'Nombres separados por comas (por ejemplo, el de tu squad). Vacío: todos.',
@@ -85,6 +104,8 @@ registerTool({
       swimlanes: list(config.swimlanes),
       doneColumns: list(config.doneColumns ?? 'Done'),
       excludeColumns: list(config.excludeColumns),
+      split: config.split === true,
+      chip: config.chip === 'me' ? 'me' : 'team',
     });
   },
 });

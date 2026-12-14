@@ -41,7 +41,7 @@ function hoursText(seconds: number): string {
   return `${String(rounded).replace('.', ',')}h`;
 }
 
-function initials(name: string): string {
+export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
 }
@@ -51,7 +51,7 @@ function initials(name: string): string {
  * default avatars do not, and a running timer replaces them all with the
  * timer's avatar: then the members come from the page snapshot.
  */
-function membersOf(card: HTMLElement, photos: Map<string, string>): string[] {
+export function membersOf(card: HTMLElement, photos: Map<string, string>): string[] {
   const ids = new Set<string>();
   let unknown = 0;
   let timer = false;

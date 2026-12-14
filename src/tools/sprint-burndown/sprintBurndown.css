@@ -263,3 +263,97 @@
   color: var(--okt-text-3, #6b7280);
   font-size: 11.5px;
 }
+
+/* Per person. */
+.okt-burn-panel__avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: rgba(127, 127, 127, 0.3);
+  background-position: center;
+  background-size: cover;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.okt-burn-panel__avatar--team {
+  background-color: var(--okt-burn-line);
+  font-size: 11px;
+}
+
+.okt-burn-panel__section {
+  margin: 14px 0 4px;
+  color: var(--okt-text-3, #6b7280);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.okt-burn-panel__people {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.okt-burn-panel__person {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 72px 92px 22px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.okt-burn-panel__person:hover {
+  background: rgba(127, 127, 127, 0.1);
+}
+
+.okt-burn-panel__person:focus-visible {
+  outline: 2px solid var(--okt-burn-line);
+  outline-offset: -2px;
+}
+
+.okt-burn-panel__person--selected {
+  background: color-mix(in srgb, var(--okt-burn-line) 14%, transparent);
+}
+
+.okt-burn-panel__person--selected:hover {
+  background: color-mix(in srgb, var(--okt-burn-line) 20%, transparent);
+}
+
+.okt-burn-panel__personName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.okt-burn-panel__person--me .okt-burn-panel__personName {
+  font-weight: 600;
+}
+
+.okt-burn-panel__personValue {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.okt-burn-panel__person .okt-burn__mark {
+  text-align: center;
+}
+
+.okt-burn-panel__person .okt-burn__spark {
+  color: var(--okt-text-3, #6b7280);
+}

@@ -66,7 +66,36 @@ export type SprintTask = {
   finishedOn: string | null;
   /** Counts in hours but has no estimate (open) — reported apart. */
   unestimated: boolean;
+  /** Member user ids; empty = unassigned. */
+  members: string[];
 };
+
+/** Id used for tasks without members. */
+export const UNASSIGNED = '';
+
+/**
+ * The tasks of one person (`UNASSIGNED` for tasks without members). With
+ * `split`, a shared task counts its value divided between its members.
+ */
+export function tasksOf(tasks: SprintTask[], person: string, split: boolean): SprintTask[] {
+  const result: SprintTask[] = [];
+  for (const t of tasks) {
+    const owners = t.members.length ? t.members : [UNASSIGNED];
+    if (!owners.includes(person)) continue;
+    result.push(split && owners.length > 1 ? { ...t, value: t.value / owners.length } : t);
+  }
+  return result;
+}
+
+/** Everyone with at least one task, unassigned last. */
+export function peopleOf(tasks: SprintTask[]): string[] {
+  const ids = new Set<string>();
+  for (const t of tasks) {
+    if (!t.members.length) ids.add(UNASSIGNED);
+    for (const id of t.members) ids.add(id);
+  }
+  return [...ids];
+}
 
 export type BurndownPoint = {
   /** `start` for the opening point, else the working day `YYYY-MM-DD`. */

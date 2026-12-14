@@ -1,10 +1,19 @@
-import { getBoardData, getCardColumnIndex, getColumnNames } from '@/src/inject/boardData';
+import {
+  getBoardData,
+  getCardColumnIndex,
+  getColumnNames,
+  getCurrentUserId,
+} from '@/src/inject/boardData';
 import { mountStyle, watchElements } from '@/src/inject/domWatcher';
+import { initials, membersOf } from '../estimate-summary/estimateSummary';
 import { parseDuration, parseTaskTime } from '../time-progress/timeProgress';
 import {
   computeBurndown,
   dayKey,
+  peopleOf,
   sprintWindow,
+  tasksOf,
+  UNASSIGNED,
   type Burndown,
   type SprintTask,
   type SprintWindow,
@@ -28,6 +37,10 @@ export type SprintBurndownOptions = {
   doneColumns: Set<string>;
   /** Lowercase names of columns left out entirely. */
   excludeColumns: Set<string>;
+  /** Per person, a shared task counts its value divided between its members. */
+  split: boolean;
+  /** Whose burndown the header chip shows. */
+  chip: 'team' | 'me';
 };
 
 function hoursText(hours: number): string {
@@ -71,17 +84,33 @@ function groupDay(card: HTMLElement, now: Date): string | null {
 
 type Collected = { tasks: SprintTask[]; partial: string[] };
 
+type Person = { id: string; burndown: Burndown };
+
+type Latest = {
+  sprint: SprintWindow;
+  partial: string[];
+  team: Burndown;
+  people: Person[];
+};
+
 /**
  * "Burndown del sprint": header chip with what is left of the sprint and a
- * sparkline; click opens the full chart against the ideal line.
+ * sparkline; click opens the full chart against the ideal line, for the
+ * team or for each person.
  */
 export function mountSprintBurndown(options: SprintBurndownOptions): () => void {
   const removeStyle = mountStyle('sprint-burndown-style', css);
   const hours = options.unit === 'hours';
   const format = hours ? hoursText : tasksText;
+  const me = getCurrentUserId();
+  /** userId → `avatarimg_…` class, to draw avatars. */
+  const photos = new Map<string, string>();
   let lastKey = '';
-  let latest: { burndown: Burndown; sprint: SprintWindow; partial: string[] } | null = null;
+  let latest: Latest | null = null;
   let panel: HTMLElement | null = null;
+  /** Person shown in the panel's chart; null = the whole team. */
+  let selected: string | null = null;
+  let showTable = false;
 
   const collect = (sprint: SprintWindow, now: Date): Collected => {
     const data = getBoardData();
@@ -129,6 +158,7 @@ export function mountSprintBurndown(options: SprintBurndownOptions): () => void 
         createdOn: snap?.createdAt ? dayKey(new Date(snap.createdAt)) : snap ? null : todayKey,
         finishedOn,
         unestimated,
+        members: membersOf(card, photos),
       });
     }
 
@@ -142,6 +172,9 @@ export function mountSprintBurndown(options: SprintBurndownOptions): () => void 
     return { tasks, partial: [...new Set(partial)] };
   };
 
+  const nameOf = (id: string): string =>
+    id === UNASSIGNED ? 'Sin asignar' : getBoardData()?.users.get(id)?.fullName.trim() || id;
+
   const statusText = (b: Burndown): string => {
     const gap = Math.abs(b.gap);
     if (b.status === 'ok') {
@@ -150,9 +183,52 @@ export function mountSprintBurndown(options: SprintBurndownOptions): () => void 
     return `${format(gap)} por detrás de lo ideal`;
   };
 
-  const statusIcon = (b: Burndown): string => (b.status === 'ok' ? '✓' : b.status === 'warn' ? '▲' : '▲▲');
+  const statusIcon = (b: Burndown): string =>
+    b.status === 'ok' ? '✓' : b.status === 'warn' ? '▲' : '▲▲';
 
   const unitLabel = hours ? 'horas estimadas' : 'tareas';
+
+  const avatar = (id: string | null): HTMLElement => {
+    const el = document.createElement('span');
+    el.className = 'okt-burn-panel__avatar';
+    if (id === null) {
+      el.classList.add('okt-burn-panel__avatar--team');
+      el.textContent = 'Σ';
+      return el;
+    }
+    const photo = photos.get(id);
+    if (photo) el.classList.add(photo);
+    else el.textContent = id === UNASSIGNED ? '?' : initials(nameOf(id));
+    return el;
+  };
+
+  /** One row of the people list: avatar, name, sparkline, remaining, status. */
+  const personRow = (id: string | null, b: Burndown): HTMLElement => {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'okt-burn-panel__person';
+    if (id === selected) row.classList.add('okt-burn-panel__person--selected');
+    if (id !== null && id === me) row.classList.add('okt-burn-panel__person--me');
+    row.setAttribute('aria-pressed', String(id === selected));
+    row.title = `${id === null ? 'Equipo' : nameOf(id)}\n${format(b.current.remaining ?? 0)} pendiente de ${format(b.initial)} · ${b.tasks} tareas\n${statusText(b)}`;
+    row.addEventListener('click', () => {
+      selected = id;
+      renderPanel();
+    });
+
+    const name = document.createElement('span');
+    name.className = 'okt-burn-panel__personName';
+    name.textContent = id === null ? 'Equipo' : nameOf(id);
+    const value = document.createElement('span');
+    value.className = 'okt-burn-panel__personValue';
+    value.textContent = `${format(b.current.remaining ?? 0)} / ${format(b.initial)}`;
+    const mark = document.createElement('span');
+    mark.className = `okt-burn__mark okt-burn--${b.status}`;
+    mark.textContent = statusIcon(b);
+    mark.setAttribute('aria-label', statusText(b));
+    row.append(avatar(id), name, sparkline(b, 72, 18), value, mark);
+    return row;
+  };
 
   const closePanel = (): void => {
     panel?.remove();
@@ -162,7 +238,9 @@ export function mountSprintBurndown(options: SprintBurndownOptions): () => void 
 
   const renderPanel = (): void => {
     if (!panel || !latest) return;
-    const { burndown: b, sprint, partial } = latest;
+    const { team, people, sprint, partial } = latest;
+    if (selected !== null && !people.some((p) => p.id === selected)) selected = null;
+    const b = selected === null ? team : people.find((p) => p.id === selected)!.burndown;
     const last = new Date(sprint.end.getTime() - 86_400_000);
     const range = `${longDay(dayKey(sprint.start))} – ${longDay(dayKey(last))}`;
 
@@ -170,7 +248,7 @@ export function mountSprintBurndown(options: SprintBurndownOptions): () => void 
     head.className = 'okt-burn-panel__head';
     const title = document.createElement('div');
     title.className = 'okt-burn-panel__title';
-    title.textContent = 'Burndown del sprint';
+    title.textContent = `Burndown del sprint · ${selected === null ? 'Equipo' : nameOf(selected)}`;
     const sub = document.createElement('div');
     sub.className = 'okt-burn-panel__sub';
     sub.textContent = `${range} · ${unitLabel}${options.swimlanes.size ? ` · ${[...options.swimlanes].join(', ')}` : ''}`;
@@ -189,16 +267,27 @@ export function mountSprintBurndown(options: SprintBurndownOptions): () => void 
 
     const chart = burndownChart(b, { format });
     const table = burndownTable(b, format);
-    table.hidden = true;
+    chart.hidden = showTable;
+    table.hidden = !showTable;
     const toggle = document.createElement('button');
     toggle.type = 'button';
     toggle.className = 'okt-burn-panel__toggle';
-    toggle.textContent = 'Ver tabla';
+    toggle.textContent = showTable ? 'Ver gráfica' : 'Ver tabla';
     toggle.addEventListener('click', () => {
-      table.hidden = !table.hidden;
-      chart.hidden = !table.hidden;
-      toggle.textContent = table.hidden ? 'Ver tabla' : 'Ver gráfica';
+      showTable = !showTable;
+      renderPanel();
     });
+
+    const list = document.createElement('div');
+    list.className = 'okt-burn-panel__people';
+    const listTitle = document.createElement('div');
+    listTitle.className = 'okt-burn-panel__section';
+    listTitle.textContent = 'Por persona';
+    list.append(
+      listTitle,
+      personRow(null, team),
+      ...people.map((p) => personRow(p.id, p.burndown)),
+    );
 
     const notes = document.createElement('ul');
     notes.className = 'okt-burn-panel__notes';
@@ -212,6 +301,11 @@ export function mountSprintBurndown(options: SprintBurndownOptions): () => void 
       note(`${b.unestimated} tareas abiertas sin estimar no suman horas.`);
     }
     if (hours) note('Las tareas terminadas sin estimación cuentan con su tiempo registrado.');
+    note(
+      options.split
+        ? 'Por persona, una tarea compartida se reparte entre sus miembros.'
+        : 'Por persona, una tarea compartida cuenta entera para cada miembro.',
+    );
     if (partial.length) {
       note(
         `Done no está cargado entero${partial[0] ? ` en ${partial.join(', ')}` : ''}: pulsa «Show more» para incluir todo lo terminado en el sprint.`,
@@ -219,7 +313,7 @@ export function mountSprintBurndown(options: SprintBurndownOptions): () => void 
     }
     note('Se usa la estimación actual de cada tarea; las tareas añadidas cuentan desde el día en que se crearon.');
 
-    panel.replaceChildren(head, stat, chart, table, toggle, notes);
+    panel.replaceChildren(head, stat, chart, table, toggle, list, notes);
   };
 
   const placePanel = (): void => {
@@ -232,8 +326,13 @@ export function mountSprintBurndown(options: SprintBurndownOptions): () => void 
     panel.style.top = `${box.bottom + 8}px`;
   };
 
+  /** Whose burndown the chip shows: me when asked and I have tasks. */
+  const chipPerson = (): Person | null =>
+    options.chip === 'me' && me ? (latest?.people.find((p) => p.id === me) ?? null) : null;
+
   const openPanel = (): void => {
     if (panel) return closePanel();
+    selected = chipPerson()?.id ?? null;
     panel = document.createElement('div');
     panel.className = PANEL_CLASS;
     panel.setAttribute('data-okt', 'sprint-burndown');
@@ -274,31 +373,53 @@ export function mountSprintBurndown(options: SprintBurndownOptions): () => void 
       latest = null;
       chip.className = `${CHIP_CLASS} ${CHIP_CLASS}--unset`;
       chip.textContent = 'Burndown: configura el sprint';
-      chip.title = 'Indica el inicio de un sprint (AAAA-MM-DD) y su duración en las opciones de «Burndown del sprint».';
+      chip.title =
+        'Indica el inicio de un sprint (AAAA-MM-DD) y su duración en las opciones de «Burndown del sprint».';
       return;
     }
 
     const { tasks, partial } = collect(sprint, now);
-    const burndown = computeBurndown(tasks, sprint, dayKey(now));
-    const key = JSON.stringify([burndown.points, partial, sprint.days[0]]);
+    const todayKey = dayKey(now);
+    const first = sprint.days[0]!;
+    const inScope = tasks.filter((t) => !t.finishedOn || t.finishedOn >= first);
+    const team = computeBurndown(tasks, sprint, todayKey);
+    const people = peopleOf(inScope)
+      .map((id) => ({ id, burndown: computeBurndown(tasksOf(inScope, id, options.split), sprint, todayKey) }))
+      .sort(
+        (a, b) =>
+          Number(a.id === UNASSIGNED) - Number(b.id === UNASSIGNED) ||
+          (b.burndown.current.remaining ?? 0) - (a.burndown.current.remaining ?? 0) ||
+          nameOf(a.id).localeCompare(nameOf(b.id)),
+      );
+    const key = JSON.stringify([
+      team.points,
+      people.map((p) => [p.id, p.burndown.points]),
+      partial,
+      first,
+      [...photos.keys()],
+    ]);
     if (key === lastKey) return;
     lastKey = key;
-    latest = { burndown, sprint, partial };
+    latest = { sprint, partial, team, people };
 
+    const mine = chipPerson();
+    const shown = mine?.burndown ?? team;
     const value = document.createElement('span');
     value.className = 'okt-burn__value';
-    value.textContent = format(burndown.current.remaining ?? 0);
+    value.textContent = format(shown.current.remaining ?? 0);
     const mark = document.createElement('span');
     mark.className = 'okt-burn__mark';
-    mark.textContent = statusIcon(burndown);
-    chip.className = `${CHIP_CLASS} ${CHIP_CLASS}--${burndown.status}`;
-    chip.replaceChildren(sparkline(burndown), value, mark);
+    mark.textContent = statusIcon(shown);
+    chip.className = `${CHIP_CLASS} ${CHIP_CLASS}--${shown.status}`;
+    const parts: Node[] = [sparkline(shown), value, mark];
+    if (mine) parts.unshift(avatar(mine.id));
+    chip.replaceChildren(...parts);
     chip.title = [
-      'Burndown del sprint',
-      `${format(burndown.current.remaining ?? 0)} pendiente de ${format(burndown.initial)} (${unitLabel})`,
-      statusText(burndown),
+      `Burndown del sprint · ${mine ? nameOf(mine.id) : 'Equipo'}`,
+      `${format(shown.current.remaining ?? 0)} pendiente de ${format(shown.initial)} (${unitLabel})`,
+      statusText(shown),
       partial.length ? 'Done no está cargado entero: puede faltar trabajo terminado.' : '',
-      'Clic para ver la gráfica.',
+      'Clic para ver la gráfica y el burndown de cada persona.',
     ]
       .filter(Boolean)
       .join('\n');
