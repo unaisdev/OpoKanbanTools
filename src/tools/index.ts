@@ -9,6 +9,7 @@ import './fire-alert';
 import './focus-mode';
 import './my-day';
 import './quick-search';
+import './task-notifications';
 import './okr-tasks';
 import './estimate-summary';
 import './pr-status';
