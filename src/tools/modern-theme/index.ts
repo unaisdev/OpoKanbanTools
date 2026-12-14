@@ -57,6 +57,22 @@ registerTool({
       type: 'boolean',
       defaultValue: false,
     },
+    {
+      key: 'columnCards',
+      label: 'Columnas en tarjetas',
+      description:
+        'Cada columna como un panel redondeado separado de las demás, al estilo Trello (con swimlanes, una línea fina separa cada una).',
+      type: 'boolean',
+      defaultValue: true,
+    },
+    {
+      key: 'commentCards',
+      label: 'Comentarios en tarjetas',
+      description:
+        'Cada comentario de la tarea en una tarjeta (autor, fecha y texto juntos); los tuyos marcados con el color de acento.',
+      type: 'boolean',
+      defaultValue: true,
+    },
   ],
   mountBoard: ({ config }) => mountModernTheme(parseThemeOptions(config)),
 });

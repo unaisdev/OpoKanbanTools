@@ -244,6 +244,73 @@ html.okt-theme .board-swimlane-name {
   letter-spacing: -0.01em;
 }
 
+/* ── Columns as cards (Trello-like, option «Columnas en tarjetas») ────────
+   Each column is one rounded panel: its header cell is the top and its cells
+   in every swimlane the body (swimlanes split it with a hairline). The board
+   is a <table>, so the gaps come from border-spacing. */
+
+html.okt-theme[data-okt-columns='cards'] {
+  --okt-column-bg: color-mix(in srgb, var(--okt-text) 4%, var(--okt-surface-2));
+  --okt-column-line: color-mix(in srgb, var(--okt-text) 9%, transparent);
+  --okt-column-radius: 14px;
+  --okt-column-gap: 12px;
+  --board-tableBgColor: transparent;
+  --board-headerCellBgColor: var(--okt-column-bg);
+  --board-taskListCellHeaderBgColor: transparent;
+}
+
+html.okt-theme[data-okt-columns='cards'][data-okt-theme-mode='dark'] {
+  --okt-column-bg: color-mix(in srgb, var(--okt-text) 4%, var(--okt-surface));
+}
+
+html.okt-theme[data-okt-columns='cards'] .board-table {
+  border-spacing: var(--okt-column-gap) 0;
+  background: transparent;
+  margin: 8px 0 16px;
+}
+
+html.okt-theme[data-okt-columns='cards'] th.columnHeader {
+  background: var(--okt-column-bg);
+  border: 1px solid var(--okt-column-line);
+  border-bottom: 0;
+  border-radius: var(--okt-column-radius) var(--okt-column-radius) 0 0;
+  box-shadow: none;
+}
+
+html.okt-theme[data-okt-columns='cards'] td.board-taskListCell {
+  background: var(--okt-column-bg);
+  border: 0;
+  border-top: 1px solid var(--okt-hairline);
+  border-left: 1px solid var(--okt-column-line);
+  border-right: 1px solid var(--okt-column-line);
+}
+
+html.okt-theme[data-okt-columns='cards'] tbody > tr:first-child > td.board-taskListCell {
+  border-top-color: transparent;
+}
+
+html.okt-theme[data-okt-columns='cards'] tbody > tr:last-child > td.board-taskListCell {
+  border-bottom: 1px solid var(--okt-column-line);
+  border-radius: 0 0 var(--okt-column-radius) var(--okt-column-radius);
+}
+
+html.okt-theme[data-okt-columns='cards'] .board-taskListCell-inner {
+  padding-bottom: 6px;
+}
+
+/* Swimlane names and the top-left corner stay on the board background
+   (opaque: they are sticky and the columns scroll under them). */
+html.okt-theme[data-okt-columns='cards']
+  :is(th.board-swimlane-header, td.board-swimlane-topHeader) {
+  background: var(--okt-bg);
+  border: 0;
+  box-shadow: none;
+}
+
+html.okt-theme[data-okt-columns='cards'] tbody > tr + tr > th.board-swimlane-header {
+  border-top: 1px solid var(--okt-hairline);
+}
+
 /* ── Cards ─────────────────────────────────────────────────────────────── */
 
 html.okt-theme .task {

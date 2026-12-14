@@ -18,14 +18,32 @@ html.okt-theme[data-okt-theme-mode='dark'] {
 
 /* ── Overlay ───────────────────────────────────────────────────────────── */
 
+/*
+ * The tint + blur live on a fixed pseudo-element, not on the wrapper: a
+ * `backdrop-filter` on the (scrolling) wrapper makes it the containing block
+ * of KanbanFlow's `position: fixed` `.menu-overlay`, which then scrolls with
+ * the dialog and stops covering the viewport — menus opened lower in the
+ * dialog (e.g. a comment's ⋯) could no longer be closed by clicking outside
+ * or on the button again.
+ */
 html.okt-theme :is(.taskDetails-wrapper, .addTaskDialog-wrapper) {
-  background: rgba(15, 23, 42, 0.45);
+  --okt-overlay-tint: rgba(15, 23, 42, 0.45);
+  background: transparent;
+}
+
+html.okt-theme :is(.taskDetails-wrapper, .addTaskDialog-wrapper)::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--okt-overlay-tint);
   backdrop-filter: blur(4px);
 }
 
 html.okt-theme[data-okt-theme-mode='dark']
   :is(.taskDetails-wrapper, .addTaskDialog-wrapper) {
-  background: rgba(2, 6, 23, 0.65);
+  --okt-overlay-tint: rgba(2, 6, 23, 0.65);
 }
 
 /* ── Dialog shell ──────────────────────────────────────────────────────── */
@@ -370,6 +388,91 @@ html.okt-theme .taskDetails-commentReactButton {
   color: var(--okt-text-3);
 }
 
+/* Comment cards (option «Comentarios en tarjetas»): the whole comment —
+   author, date, text and reactions — in one card instead of a loose header
+   plus a speech bubble. */
+html.okt-theme[data-okt-comments='cards'] .taskDetails-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+html.okt-theme[data-okt-comments='cards'] .taskDetails-comment {
+  position: relative;
+  margin: 0;
+  padding: 12px 16px 14px;
+  background-color: var(--okt-panel);
+  border: 1px solid var(--okt-line);
+  border-radius: 14px;
+  box-shadow: var(--okt-shadow-sm);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+html.okt-theme[data-okt-comments='cards'] .taskDetails-comment:hover {
+  border-color: color-mix(in srgb, var(--okt-accent) 30%, var(--okt-line));
+  box-shadow: var(--okt-shadow-md);
+}
+
+/* Own comments: accent edge and a hint of accent in the background. */
+html.okt-theme[data-okt-comments='cards'] .taskDetails-comment[data-okt-own] {
+  background-color: color-mix(in srgb, var(--okt-accent) 5%, var(--okt-panel));
+  border-left: 3px solid var(--okt-accent);
+  padding-left: 14px;
+}
+
+html.okt-theme[data-okt-comments='cards'] .taskDetails-commentHeader {
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+html.okt-theme[data-okt-comments='cards'] .taskDetails-commentAuthorAvatar {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--okt-panel), 0 0 0 3px var(--okt-line);
+  margin-right: 0;
+}
+
+html.okt-theme[data-okt-comments='cards'] .taskDetails-commentAuthor {
+  font-weight: 600;
+}
+
+html.okt-theme[data-okt-comments='cards'] .taskDetails-commentContent {
+  margin-left: 36px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--okt-text);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+/* React / more buttons only on hover (and while their menu is open). */
+@media (hover: hover) {
+  html.okt-theme[data-okt-comments='cards'] .taskDetails-commentHeaderButtons {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  html.okt-theme[data-okt-comments='cards']
+    .taskDetails-comment:is(:hover, :focus-within)
+    .taskDetails-commentHeaderButtons,
+  html.okt-theme[data-okt-comments='cards']
+    .taskDetails-commentHeaderButtons:has(
+      .taskDetails-commentReactButton--forceVisible,
+      .taskDetails-moreIcon--menuOpen
+    ) {
+    opacity: 1;
+  }
+}
+
+html.okt-theme[data-okt-comments='cards'] .taskDetails-comment .reactionBar {
+  margin-left: 36px;
+  margin-top: 8px;
+}
+
 /* Comment reactions (👍 ❤ …) as pills; the user's own ones in accent. */
 html.okt-theme .taskDetails .reactionBar-reaction {
   background-color: var(--okt-chip);
@@ -414,6 +517,54 @@ html.okt-theme
     .taskDetails-toolbarButton,
     .addTaskDialog-shortcutHint
   ) {
+  color: var(--okt-text-3);
+}
+
+/*
+ * Relations, board view: KanbanFlow hard-codes a translucent white board,
+ * white columns and #222 task names, unreadable in dark mode. The cards are
+ * `.task` elements, so they already get the board card look.
+ */
+html.okt-theme .relationBoardView-board {
+  background-color: var(--okt-surface-2);
+  border: 1px solid var(--okt-line);
+  border-radius: 12px;
+  margin: 0;
+  padding: 14px 14px 8px;
+}
+
+html.okt-theme .relationBoardView-board + .relationBoardView-board {
+  margin-top: 12px;
+}
+
+html.okt-theme .relationBoardView-boardName {
+  color: var(--okt-text);
+}
+
+html.okt-theme .relationBoardView-swimlaneName {
+  color: var(--okt-text-2);
+}
+
+html.okt-theme .relationBoardView-column {
+  background-color: var(--okt-column-bg);
+  border: 1px solid var(--okt-line);
+  border-radius: 10px;
+  gap: 6px;
+}
+
+html.okt-theme .relationBoardView-columnName {
+  color: var(--okt-text-3);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+  text-transform: uppercase;
+}
+
+html.okt-theme :is(.relationBoardView-task, .relationBoardView-taskName) {
+  color: var(--okt-text);
+}
+
+html.okt-theme .relationBoardView-relationDialog-relationType {
   color: var(--okt-text-3);
 }
 

@@ -1,0 +1,80 @@
+/* OpoKanbanTools — Tarjeta ampliada (wider task dialog). */
+
+.okt-task-expand[aria-pressed='true'] {
+  opacity: 0.7;
+}
+
+/*
+ * Wider dialog. KanbanFlow's is 600px, centered, with the side buttons and
+ * their labels outside on the right, so leave ~220px on each side. The width
+ * lives in `--okt-task-dw` on the dialog's wrapper so the timer panel can
+ * line up with it.
+ */
+html[data-okt-task-wide] {
+  --okt-task-w: 1240px;
+  --okt-task-side: 220px;
+}
+
+html[data-okt-task-wide][data-okt-task-size='wide'] {
+  --okt-task-w: 960px;
+}
+
+html[data-okt-task-wide][data-okt-task-size='max'] {
+  --okt-task-w: 100vw;
+}
+
+html[data-okt-task-wide] .taskDetails-wrapper {
+  --okt-task-dw: max(
+    600px,
+    min(var(--okt-task-w), calc(100vw - 2 * var(--okt-task-side)))
+  );
+}
+
+/*
+ * Timer panel (Stopwatch / Pomodoro) open: KanbanFlow pins it left of a 600px
+ * dialog (`right: calc(320px + 50vw)`). Leave room for its 260px and move it
+ * next to the wider dialog instead of on top of it.
+ */
+html[data-okt-task-wide]
+  .taskDetails-wrapper:has(
+    .expandedTimer:not(.expandedTimer--hide),
+    .compactTimer:not(.compactTimer--hide)
+  ) {
+  --okt-task-side: 290px;
+}
+
+html[data-okt-task-wide] .expandedTimer-taskDetailsWrapper {
+  right: calc(50vw + var(--okt-task-dw) / 2 + 20px);
+}
+
+html[data-okt-task-wide] .taskDetails {
+  width: var(--okt-task-dw);
+  transition: width 0.18s ease;
+}
+
+html[data-okt-task-wide] .taskDetails-main {
+  padding-left: 40px;
+  padding-right: 40px;
+}
+
+/* Full description: no 250px cut, no fade, no "show more" button. */
+html[data-okt-task-wide][data-okt-task-fulldesc] .taskDetails-description {
+  max-height: none;
+}
+
+html[data-okt-task-wide][data-okt-task-fulldesc]
+  .taskDetails-descriptionWrapper--limited
+  .taskDetails-description::after,
+html[data-okt-task-wide][data-okt-task-fulldesc] .taskDetails-descriptionLimitedBox {
+  display: none;
+}
+
+html[data-okt-task-wide][data-okt-task-fulldesc] .taskDetails-descriptionWrapper--limited {
+  border-bottom: 0;
+  margin-bottom: 15px;
+}
+
+/* More room for the editors too. */
+html[data-okt-task-wide] .okt-wysiwyg__content {
+  max-height: 75vh;
+}

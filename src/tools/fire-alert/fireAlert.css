@@ -1,0 +1,104 @@
+/* OpoKanbanTools — Aviso de fuegos (collapsed fires swimlane with tasks). */
+
+/* `--okt-fire` is red by default; rows / cells whose fires all share one
+   category (app, front, aula…) get that category's color inline. */
+:root {
+  --okt-fire-default: #dc2626;
+  --okt-fire: var(--okt-fire-default);
+}
+
+html[data-okt-theme-mode='dark'] {
+  --okt-fire-default: #ef4444;
+}
+
+[data-okt-fire],
+.okt-fire-badges {
+  --okt-fire-soft: color-mix(in srgb, var(--okt-fire) 14%, transparent);
+}
+
+/* Everything only while the swimlane is collapsed. */
+html .board-table tr.board-swimlane:not(.swimlane-collapsed) .okt-fire-badges {
+  display: none;
+}
+
+/* Tint over the row (keeps each theme's own cell background). */
+html .board-table tr.board-swimlane.swimlane-collapsed[data-okt-fire] > :is(td, th) {
+  background-image: linear-gradient(var(--okt-fire-soft), var(--okt-fire-soft));
+}
+
+html .board-table tr.board-swimlane.swimlane-collapsed[data-okt-fire] > th.board-swimlane-header {
+  box-shadow: inset 3px 0 0 var(--okt-fire);
+}
+
+html .board-table tr.board-swimlane.swimlane-collapsed[data-okt-fire] .board-swimlane-name {
+  color: var(--okt-fire);
+}
+
+/* Columns that have fires: colored, bold count. */
+html .board-table tr.board-swimlane.swimlane-collapsed
+  > td[data-okt-fire]
+  :is(.board-taskListCellHeader-countAndLimit, .board-taskListCellHeader-taskCount) {
+  color: var(--okt-fire);
+  font-weight: 700;
+}
+
+.okt-fire-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+.okt-fire-badge,
+.okt-fire-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.okt-fire-badge {
+  margin: 0;
+  padding: 1px 8px;
+  border: 0;
+  background: var(--okt-fire);
+  color: #fff;
+  font-family: inherit;
+  cursor: pointer;
+  animation: okt-fire-pulse 2s ease-in-out infinite;
+}
+
+.okt-fire-badge:hover,
+.okt-fire-badge:focus-visible {
+  animation: none;
+  filter: brightness(1.1);
+  outline: 0;
+}
+
+/* One chip per category: "app 2", "aula 1"… */
+.okt-fire-chip {
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--okt-fire-chip) 45%, transparent);
+  background: color-mix(in srgb, var(--okt-fire-chip) 14%, transparent);
+  color: var(--okt-fire-chip);
+}
+
+html[data-okt-theme-mode='dark'] .okt-fire-chip {
+  color: color-mix(in srgb, var(--okt-fire-chip) 60%, #fff);
+}
+
+@keyframes okt-fire-pulse {
+  50% {
+    box-shadow: 0 0 0 4px var(--okt-fire-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .okt-fire-badge {
+    animation: none;
+  }
+}

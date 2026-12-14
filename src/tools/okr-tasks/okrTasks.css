@@ -1,0 +1,217 @@
+/* OpoKanbanTools — Tareas OKR: OKR cards stand out, board filter by OKR. */
+
+/* ── OKR cards ────────────────────────────────────────────────────────── */
+
+/* A ring in the objective's color, instead of the task color's left stripe. */
+html[data-okt-okr-highlight] .task[data-taskid][data-okt-okr] {
+  position: relative;
+  border-left-width: 1px !important;
+  border-left-color: var(--okt-line, rgba(0, 0, 0, 0.08)) !important;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--okt-okr) 70%, transparent),
+    0 2px 8px color-mix(in srgb, var(--okt-okr) 22%, transparent) !important;
+}
+
+/* Badge with the objective(s) on the top-left corner, over the border. */
+html[data-okt-okr-highlight] .task[data-taskid][data-okt-okr]::after {
+  content: attr(data-okt-okr-badge);
+  /* On the timer's selected card KanbanFlow draws its dashed frame with
+     ::after (`inset: -2px`, dashed border) and the theme hides it: undo
+     both so the badge keeps its own box. */
+  display: block !important;
+  position: absolute;
+  inset: -8px auto auto 0;
+  margin: 0;
+  border: 0;
+  max-width: calc(100% - 10px);
+  box-sizing: border-box;
+  padding: 1px 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--okt-okr);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  color: #fff;
+  font: 600 10px/14px system-ui, -apple-system, 'Segoe UI', sans-serif;
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* The okr:<objective> label: solid pill in the objective's color (more
+   specific than Colores de etiquetas' `.task-label[data-okt-label]`). */
+.task .task-label[data-okt-okr-label] {
+  background: var(--okt-okr) !important;
+  color: #fff !important;
+  border: 1px solid var(--okt-okr) !important;
+  font-weight: 600;
+}
+
+.task .task-label[data-okt-okr-label]::before {
+  content: '◎ ';
+  opacity: 0.9;
+}
+
+/* ── Board filter ─────────────────────────────────────────────────────── */
+
+html[data-okt-okr-filter='dim'] .task[data-taskid]:not([data-okt-okr-match]) {
+  opacity: 0.3;
+  filter: saturate(0.35);
+  transition:
+    opacity 0.15s ease,
+    filter 0.15s ease;
+}
+
+html[data-okt-okr-filter='dim'] .task[data-taskid]:not([data-okt-okr-match]):hover {
+  opacity: 0.85;
+  filter: none;
+}
+
+html[data-okt-okr-filter='hide'] .task[data-taskid]:not([data-okt-okr-match]) {
+  display: none !important;
+}
+
+/* Hidden mode: drop date groups (Done) left without visible cards. */
+html[data-okt-okr-filter='hide'] .task-group:not(:has(.task[data-okt-okr-match])) {
+  display: none;
+}
+
+/* ── Header button ────────────────────────────────────────────────────── */
+
+.okt-okr-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  /* Same spacing as KanbanFlow's own header icons (search, filter). */
+  margin: 0 0 0 6px;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.7;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease,
+    opacity 0.12s ease;
+}
+
+.okt-okr-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.okt-okr-toggle:hover,
+.okt-okr-toggle:focus-visible {
+  opacity: 1;
+  background: rgba(127, 127, 127, 0.14);
+}
+
+.okt-okr-toggle[aria-pressed='true'] {
+  opacity: 1;
+  color: var(--okt-okr, var(--okt-accent-strong, #4f46e5));
+  background: color-mix(in srgb, var(--okt-okr, var(--okt-accent, #6366f1)) 16%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--okt-okr, var(--okt-accent, #6366f1)) 45%, transparent);
+}
+
+/* ── Filter menu ──────────────────────────────────────────────────────── */
+
+.okt-okr-menu {
+  position: fixed;
+  z-index: 2147483000;
+  min-width: 220px;
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--okt-line, #d1d9e0);
+  border-radius: 10px;
+  background: var(--okt-card, #ffffff);
+  color: var(--okt-text, #1f2328);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  font: 13px/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+html[data-okt-theme-mode='dark'] .okt-okr-menu {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.okt-okr-menu__title {
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--okt-text-3, #6b7280);
+}
+
+.okt-okr-menu__sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--okt-line, #e5e7eb);
+}
+
+.okt-okr-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.okt-okr-menu__item:hover,
+.okt-okr-menu__item:focus-visible {
+  background: rgba(127, 127, 127, 0.14);
+  outline: none;
+}
+
+.okt-okr-menu__item[aria-checked='true'] {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--okt-accent, #6366f1) 14%, transparent);
+}
+
+.okt-okr-menu__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--okt-okr);
+}
+
+.okt-okr-menu__dot--plain {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--okt-text-3, #9ca3af);
+}
+
+.okt-okr-menu__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.okt-okr-menu__count {
+  flex: none;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.16);
+  font-size: 11px;
+  text-align: center;
+  color: var(--okt-text-2, #4b5563);
+}

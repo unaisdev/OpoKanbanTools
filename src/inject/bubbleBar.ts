@@ -6,6 +6,7 @@ import { openToolModal } from './modalHost';
 const RAIL_ID = 'okt-bubble-rail';
 const BUBBLE_ATTR = 'data-okt-tool';
 const OKT_MARK = 'data-okt';
+const SIDEBAR_SELECTOR = '.taskDetails-sidebar-innerWrapper';
 
 const PANEL_SELECTORS = [
   '#taskDialog',
@@ -68,6 +69,12 @@ function isVisible(el: Element): boolean {
  * (Add / Move / Timer / … / Delete), which is more reliable than CSS classes.
  */
 function findNativeBubbleContainer(): HTMLElement | null {
+  // KanbanFlow's own sidebar, found by class: it scrolls with the dialog, so
+  // its first buttons leave the viewport and the label search below would
+  // miss it (and the tool buttons would be removed) as soon as you scroll.
+  const sidebar = document.querySelector<HTMLElement>(SIDEBAR_SELECTOR);
+  if (sidebar && sidebar.getClientRects().length > 0) return sidebar;
+
   const nodes = Array.from(
     document.querySelectorAll('a, button, div, span, li, td, p'),
   ).filter((el) => !isOktNode(el) && isVisible(el));
@@ -196,7 +203,7 @@ function iconHtml(tool: ToolDefinition): string {
  * extension). Cloning native "Add" keeps its person+ glyph when icon swap fails.
  */
 function createNativeSidebarBubble(tool: ToolDefinition): HTMLElement | null {
-  const sidebar = document.querySelector('.taskDetails-sidebar-innerWrapper');
+  const sidebar = document.querySelector(SIDEBAR_SELECTOR);
   if (!sidebar) return null;
 
   const wrap = document.createElement('div');

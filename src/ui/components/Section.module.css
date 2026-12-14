@@ -112,3 +112,30 @@
 .body {
   padding: 18px 24px 24px;
 }
+
+/* Toolbar popup (entrypoints/popup): tighter, full width. */
+:global(html.okt-popup) .header {
+  padding: 14px 14px 0;
+}
+
+:global(html.okt-popup) .root[data-collapsed] .header {
+  padding-bottom: 14px;
+}
+
+:global(html.okt-popup) .body {
+  padding: 12px 10px;
+}
+
+:global(html.okt-popup) .title {
+  font-size: 18px;
+}
+
+:global(html.okt-popup) .headerMain {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+:global(html.okt-popup) .summary {
+  justify-content: flex-start;
+}

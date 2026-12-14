@@ -181,6 +181,16 @@
   background: #fff;
 }
 
+.textarea {
+  height: auto;
+  min-height: 160px;
+  padding: 8px 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
 /* ── Color field ─────────────────────────────────────────────────────── */
 
 .colorRow {
@@ -289,4 +299,9 @@
   font-family: var(--okt-sans);
   font-size: 12px;
   font-weight: 600;
+}
+
+/* Toolbar popup (entrypoints/popup): tighter card. */
+:global(html.okt-popup) .root {
+  padding: 12px;
 }

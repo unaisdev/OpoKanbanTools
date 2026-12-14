@@ -1,4 +1,6 @@
 import { accentStrong, normalizeHex } from '@/src/core/color';
+import { getBoardData, getCurrentUserId } from '@/src/inject/boardData';
+import { watchElements } from '@/src/inject/domWatcher';
 import boardCss from './theme.css?inline';
 import palettesCss from './palettes.css?inline';
 import taskDialogCss from './taskDialog.css?inline';
@@ -51,6 +53,10 @@ export type ThemeOptions = {
   /** Hex color, e.g. `#6366f1`. */
   accent: string;
   compact: boolean;
+  /** Task comments as cards (whole comment in one card, own ones marked). */
+  commentCards: boolean;
+  /** Board columns as rounded panels with gaps between them (Trello-like). */
+  columnCards: boolean;
 };
 
 const ROOT_CLASS = 'okt-theme';
@@ -68,7 +74,14 @@ export function parseThemeOptions(
     DEFAULT_ACCENT;
   const palette =
     THEME_PALETTES.find((p) => p.value === config.palette)?.value ?? 'modern';
-  return { mode, palette, accent, compact: config.compact === true };
+  return {
+    mode,
+    palette,
+    accent,
+    compact: config.compact === true,
+    commentCards: config.commentCards !== false,
+    columnCards: config.columnCards !== false,
+  };
 }
 
 /**
@@ -96,6 +109,7 @@ export function mountModernTheme(options: ThemeOptions): () => void {
   root.classList.add(ROOT_CLASS);
   root.dataset.oktDensity = options.compact ? 'compact' : 'comfortable';
   root.dataset.oktPalette = options.palette;
+  if (options.columnCards) root.dataset.oktColumns = 'cards';
   // Inline on <html> so they win over the stylesheet defaults. The strong
   // variant is darkened until white text on it stays readable (header, timer).
   root.style.setProperty('--okt-accent', options.accent);
@@ -104,7 +118,10 @@ export function mountModernTheme(options: ThemeOptions): () => void {
 
   if (options.mode === 'auto') media.addEventListener('change', applyMode);
 
+  const unwatchComments = options.commentCards ? mountCommentCards() : null;
+
   return () => {
+    unwatchComments?.();
     media.removeEventListener('change', applyMode);
     style.remove();
     root.classList.remove(ROOT_CLASS);
@@ -113,5 +130,44 @@ export function mountModernTheme(options: ThemeOptions): () => void {
     delete root.dataset.oktThemeMode;
     delete root.dataset.oktDensity;
     delete root.dataset.oktPalette;
+    delete root.dataset.oktColumns;
+  };
+}
+
+const OWN_ATTR = 'data-okt-own';
+
+/**
+ * Comment cards: the styles live in taskDialog.css (under
+ * `[data-okt-comments='cards']`); here we only mark the current user's own
+ * comments (photo avatar `avatarimg_<userId>_…`, or the author's name).
+ */
+function mountCommentCards(): () => void {
+  const root = document.documentElement;
+  root.dataset.oktComments = 'cards';
+  const userId = getCurrentUserId();
+  const fullName = userId
+    ? (getBoardData()?.users.get(userId)?.fullName ?? '').trim()
+    : '';
+
+  const isOwn = (comment: HTMLElement): boolean => {
+    const avatar = comment.querySelector<HTMLElement>('.taskDetails-commentAuthorAvatar');
+    if (userId && avatar?.className.includes(`avatarimg_${userId}_`)) return true;
+    const author = comment.querySelector('.taskDetails-commentAuthor')?.textContent?.trim();
+    return Boolean(fullName && author === fullName);
+  };
+
+  const unwatch = watchElements('.taskDetails-comment', (comments) => {
+    for (const comment of comments) {
+      const own = isOwn(comment);
+      if (comment.hasAttribute(OWN_ATTR) !== own) comment.toggleAttribute(OWN_ATTR, own);
+    }
+  });
+
+  return () => {
+    unwatch();
+    delete root.dataset.oktComments;
+    document
+      .querySelectorAll(`.taskDetails-comment[${OWN_ATTR}]`)
+      .forEach((el) => el.removeAttribute(OWN_ATTR));
   };
 }

@@ -1,0 +1,46 @@
+/* OpoKanbanTools — Progreso de tiempo: spent vs estimate bar on cards. */
+
+.task[data-okt-progress] {
+  position: relative;
+}
+
+.okt-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  box-sizing: content-box;
+  height: 3px;
+  /* Bigger hover target for the tooltip without a bigger bar. */
+  padding-top: 4px;
+  background-clip: content-box;
+  background-color: var(--okt-hairline, rgba(0, 0, 0, 0.08));
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.okt-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 0 2px 2px 0;
+  background: var(--okt-accent, #6366f1);
+  transition: width 0.3s ease, background-color 0.2s ease;
+}
+
+.okt-progress[data-state='warn'] > span {
+  background: #f59e0b;
+}
+
+.okt-progress[data-state='over'] > span {
+  background: var(--okt-danger, #e11d48);
+  border-radius: 0;
+}
+
+/* Over estimate: the time chip itself turns red too. */
+.task[data-okt-progress='over'] .task-time {
+  color: var(--okt-danger, #e11d48);
+  font-weight: 600;
+}

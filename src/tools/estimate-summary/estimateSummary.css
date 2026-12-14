@@ -1,0 +1,125 @@
+/* OpoKanbanTools — Horas por persona: chips in the board header. */
+
+.okt-est {
+  display: flex;
+  /* Only the free space between the board name and the actions: never
+     squeeze them. */
+  flex: 1 1 0;
+  align-items: center;
+  /* `safe`: when the chips overflow they scroll from the start instead of
+     spilling to the left, under the board name and members. */
+  justify-content: safe center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font: 12px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--okt-text, inherit);
+}
+
+.okt-est::-webkit-scrollbar {
+  display: none;
+}
+
+.okt-est__total,
+.okt-est__chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.12);
+  white-space: nowrap;
+}
+
+.okt-est__total {
+  padding: 0 10px;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.okt-est__chip {
+  gap: 5px;
+  padding: 0 9px 0 3px;
+  cursor: default;
+}
+
+.okt-est__avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: rgba(127, 127, 127, 0.3);
+  background-position: center;
+  background-size: cover;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.okt-est:not(.okt-est--names) .okt-est__name {
+  display: none;
+}
+
+.okt-est__name {
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.8;
+}
+
+.okt-est__hours {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.okt-est__chip--me {
+  background: color-mix(in srgb, var(--okt-accent, #6366f1) 18%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--okt-accent, #6366f1) 45%, transparent);
+}
+
+.okt-est__chip--none .okt-est:not(.okt-est--names) .okt-est__name {
+  display: none;
+}
+
+.okt-est__name {
+  font-style: italic;
+}
+
+.okt-est__chip--over {
+  background: color-mix(in srgb, #ef4444 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #ef4444 55%, transparent);
+}
+
+.okt-est__chip--over .okt-est__hours {
+  color: #dc2626;
+}
+
+html[data-okt-theme-mode='dark'] .okt-est__chip--over .okt-est__hours {
+  color: #f87171;
+}
+
+/* Chips hidden past an edge: fade that edge. */
+.okt-est[data-okt-fade='end'] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+}
+
+.okt-est[data-okt-fade='start'] {
+  mask-image: linear-gradient(to right, transparent, #000 32px);
+}
+
+.okt-est[data-okt-fade='both'] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 32px,
+    #000 calc(100% - 32px),
+    transparent
+  );
+}
