@@ -9,6 +9,7 @@ import './fire-alert';
 import './focus-mode';
 import './okr-tasks';
 import './estimate-summary';
+import './sprint-burndown';
 import './pr-status';
 import './compact-done';
 import './task-expand';
