@@ -180,3 +180,113 @@
   font-size: 13px;
   background: #fff;
 }
+
+/* ── Color field ─────────────────────────────────────────────────────── */
+
+.colorRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatch {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--okt-line);
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.swatch:hover:not(:disabled) {
+  transform: scale(1.08);
+}
+
+.swatch:focus-visible,
+.swatch:focus-within {
+  outline: none;
+  box-shadow:
+    0 0 0 1px var(--okt-line),
+    0 0 0 4px var(--okt-accent-soft);
+}
+
+.swatch[data-selected] {
+  box-shadow: 0 0 0 2px var(--okt-ink);
+}
+
+.swatch:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.swatch[data-custom] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: conic-gradient(
+    #f43f5e,
+    #f97316,
+    #eab308,
+    #22c55e,
+    #14b8a6,
+    #3b82f6,
+    #8b5cf6,
+    #f43f5e
+  );
+}
+
+.swatchPlus {
+  color: #fff;
+  font-family: var(--okt-sans);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+/* Native color input covers the custom swatch (opens the OS picker). */
+.colorInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.colorMeta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hexInput {
+  width: 96px;
+  height: 32px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-transform: lowercase;
+}
+
+/* Sample of the header / button color (accent darkened for white text). */
+.colorPreview {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: #fff;
+  font-family: var(--okt-sans);
+  font-size: 12px;
+  font-weight: 600;
+}

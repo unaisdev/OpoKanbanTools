@@ -1,0 +1,630 @@
+/*
+ * OpoKanbanTools — Modern theme: task dialog (opened card) and add-task dialog.
+ *
+ * Styled natively in light AND dark mode (no inversion filter): KanbanFlow
+ * hard-codes ~125 light colors here, so each one is remapped to our tokens.
+ * `--taskBorderColor` / `--taskColor` come from KanbanFlow's `taskColorVars-*`
+ * class on the dialog and drive the colored top stripe and tint.
+ */
+
+html.okt-theme {
+  /* Opaque panel color (needed by the description fade-out). */
+  --okt-panel: #f8fafc;
+}
+
+html.okt-theme[data-okt-theme-mode='dark'] {
+  --okt-panel: #0f1728;
+}
+
+/* ── Overlay ───────────────────────────────────────────────────────────── */
+
+html.okt-theme :is(.taskDetails-wrapper, .addTaskDialog-wrapper) {
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+html.okt-theme[data-okt-theme-mode='dark']
+  :is(.taskDetails-wrapper, .addTaskDialog-wrapper) {
+  background: rgba(2, 6, 23, 0.65);
+}
+
+/* ── Dialog shell ──────────────────────────────────────────────────────── */
+
+html.okt-theme :is(.taskDetails, .addTaskDialog) {
+  --okt-task-c: var(--taskBorderColor, var(--okt-accent));
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--okt-task-c) 11%, transparent),
+      transparent 180px
+    ),
+    var(--okt-surface);
+  border: 1px solid var(--okt-line);
+  border-top: 5px solid var(--okt-task-c);
+  border-radius: 16px;
+  box-shadow: var(--okt-shadow-lg);
+  color: var(--okt-text);
+}
+
+html.okt-theme .taskDetails-main {
+  padding: 28px 32px 32px;
+}
+
+html.okt-theme :is(.taskDetails-close, .addTaskDialog-close) {
+  border-radius: 10px;
+  right: 12px;
+  top: 12px;
+  opacity: 0.55;
+  transition:
+    background-color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+html.okt-theme
+  :is(
+    .taskDetails-close:hover,
+    .taskDetails-close:focus,
+    .addTaskDialog-close:hover,
+    .addTaskDialog-close:focus
+  ) {
+  background-color: var(--okt-chip);
+  opacity: 0.9;
+}
+
+/* ── Title & breadcrumb ────────────────────────────────────────────────── */
+
+html.okt-theme :is(.taskDetails-name, .addTaskDialog-name) {
+  color: var(--okt-text);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  padding-right: 32px;
+}
+
+html.okt-theme .taskDetails-highlights {
+  align-items: center;
+  color: var(--okt-text-3);
+  font-size: 13px;
+  margin-bottom: 22px;
+}
+
+html.okt-theme :is(.taskDetails-createdText, .taskDetails-positionText) {
+  color: var(--okt-text-3);
+}
+
+/* Column / swimlane as a chip (click opens KanbanFlow's move menu). */
+html.okt-theme .taskDetails-positionText {
+  background: var(--okt-chip);
+  border-radius: 999px;
+  color: var(--okt-text-2);
+  font-weight: 600;
+  padding: 3px 10px;
+}
+
+html.okt-theme .taskDetails-highlights-propertyDelimiter {
+  color: var(--okt-text-3);
+}
+
+/* ── Properties as tiles ───────────────────────────────────────────────── */
+
+html.okt-theme .taskDetails-properties {
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+html.okt-theme .taskDetails-property {
+  background: color-mix(in srgb, var(--okt-panel) 80%, transparent);
+  border: 1px solid var(--okt-line);
+  border-radius: 12px;
+  margin-right: 0;
+  padding: 8px 12px 4px;
+}
+
+html.okt-theme :is(.taskDetails-propertyLabel, .addTaskDialog-editLabel) {
+  color: var(--okt-text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+  text-transform: uppercase;
+}
+
+html.okt-theme .taskDetails-propertyValue {
+  color: var(--okt-text);
+  margin-bottom: 4px;
+}
+
+html.okt-theme .taskDetails-property a {
+  color: var(--okt-accent-strong);
+}
+
+html.okt-theme[data-okt-theme-mode='dark'] .taskDetails-property a {
+  color: color-mix(in srgb, var(--okt-accent) 70%, #fff);
+}
+
+html.okt-theme .taskDetails-labels-item {
+  background-color: var(--okt-chip);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--okt-chip-text);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 10px;
+}
+
+html.okt-theme .taskDetails-labels-item--pinned {
+  padding-left: 18px;
+}
+
+html.okt-theme .taskDetails-members-avatar {
+  box-shadow: 0 0 0 2px var(--okt-surface);
+}
+
+html.okt-theme .taskDetails-addButton {
+  background-color: transparent;
+  border: 1px dashed color-mix(in srgb, var(--okt-text-3) 55%, transparent);
+  height: 28px;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+  width: 28px;
+}
+
+html.okt-theme .taskDetails-addButton:hover {
+  background-color: var(--okt-accent-soft);
+  border-color: var(--okt-accent);
+}
+
+/* Hover / focus feedback on editable bits (KanbanFlow uses 3% black). */
+html.okt-theme
+  :is(
+    .taskDetails-editableProperty:hover,
+    .taskDetails-editableProperty:focus,
+    .taskDetails-editableProperty--active,
+    .taskDetails-subTaskName:hover,
+    .taskDetails-subTaskName:focus,
+    .taskDetails-subTaskDueDate:hover,
+    .taskDetails-subTaskDueDate:focus,
+    .taskDetails-timeSpent:hover,
+    .taskDetails-timeSpent:focus,
+    .taskDetails-timeSpent--active,
+    .taskDetails-selectedColor--selectOpen,
+    .taskDetails-focusPlaceholder:focus + .taskDetails-name,
+    .taskDetails-focusPlaceholder:focus + .taskDetails-description
+  ) {
+  background-color: var(--okt-chip);
+  border-radius: 6px;
+}
+
+html.okt-theme .taskDetails-focusableProperty:focus {
+  box-shadow: 0 0 0 2px var(--okt-ring);
+}
+
+/* ── Description ───────────────────────────────────────────────────────── */
+
+html.okt-theme .taskDetails-descriptionSection {
+  margin-bottom: 8px;
+}
+
+html.okt-theme .taskDetails-descriptionWrapper {
+  background: var(--okt-panel);
+  border: 1px solid var(--okt-line);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+html.okt-theme .taskDetails-descriptionWrapper--limited {
+  border-bottom: 1px solid var(--okt-line);
+}
+
+html.okt-theme .taskDetails-description {
+  color: var(--okt-text-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+html.okt-theme
+  .taskDetails-descriptionWrapper--limited
+  .taskDetails-description::after {
+  box-shadow: inset 0 -60px 60px -45px var(--okt-panel);
+}
+
+html.okt-theme .taskDetails-descriptionLimitedExpandButton {
+  background-color: var(--okt-surface);
+  border: 1px solid var(--okt-line);
+  box-shadow: var(--okt-shadow-sm);
+}
+
+/* Markdown (description + comments) */
+html.okt-theme .taskDetails .markdown :is(h1, h2) {
+  border-bottom-color: var(--okt-line);
+  color: var(--okt-text);
+}
+
+html.okt-theme .taskDetails .markdown h1 {
+  font-size: 18px;
+}
+
+html.okt-theme .taskDetails .markdown h2 {
+  font-size: 16px;
+}
+
+html.okt-theme .taskDetails .markdown :is(h3, h4, h5, h6) {
+  color: var(--okt-text);
+  font-size: 14px;
+}
+
+html.okt-theme .taskDetails .markdown a {
+  color: var(--okt-accent-strong);
+  text-decoration-color: color-mix(in srgb, var(--okt-accent) 40%, transparent);
+  text-underline-offset: 2px;
+}
+
+html.okt-theme[data-okt-theme-mode='dark'] .taskDetails .markdown a {
+  color: color-mix(in srgb, var(--okt-accent) 70%, #fff);
+}
+
+html.okt-theme .taskDetails .markdown :is(code, pre) {
+  background-color: var(--okt-chip);
+  border-color: var(--okt-line);
+  border-radius: 6px;
+}
+
+html.okt-theme .taskDetails .markdown blockquote {
+  border-left-color: var(--okt-accent);
+  color: var(--okt-text-3);
+}
+
+html.okt-theme .taskDetails .markdown hr {
+  border-top: 1px solid var(--okt-line);
+}
+
+html.okt-theme .taskDetails .markdown table :is(td, th) {
+  border-color: var(--okt-line);
+}
+
+html.okt-theme .taskDetails .markdown table tbody > tr:nth-child(2n) {
+  background-color: var(--okt-chip);
+}
+
+/* ── Sections (sub-tasks, comments, attachments, relations…) ───────────── */
+
+html.okt-theme .taskDetails-sectionHeader {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--okt-line);
+  height: auto;
+  margin: 26px 0 14px;
+  padding: 0 0 8px;
+}
+
+html.okt-theme .taskDetails-sectionTitle {
+  color: var(--okt-text-2);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html.okt-theme .taskDetails-sectionHeaderSecondaryText {
+  color: var(--okt-text-3);
+  font-size: 13px;
+}
+
+/* Sub-tasks */
+html.okt-theme .taskDetails-subTask {
+  background-color: transparent;
+  border-radius: 8px;
+}
+
+html.okt-theme .taskDetails-subTaskName {
+  color: var(--okt-text);
+}
+
+html.okt-theme
+  :is(.taskDetails-subTaskDueDate, .taskDetails-subTaskDueDate--done) {
+  color: var(--okt-text-3);
+}
+
+html.okt-theme
+  :is(.taskDetails-subTaskDueDate--overdue, .taskDetails-dueDate--overdue) {
+  color: var(--okt-danger);
+}
+
+html.okt-theme .taskDetails-subTask.sortable-ghost {
+  box-shadow: 0 0 0 2px var(--okt-ring);
+}
+
+/* Comments */
+html.okt-theme .taskDetails-commentAuthor {
+  color: var(--okt-text);
+}
+
+html.okt-theme .taskDetails-commentTimestamps {
+  color: var(--okt-text-3);
+}
+
+html.okt-theme .taskDetails-commentContent {
+  background-color: var(--okt-panel);
+  border: 1px solid var(--okt-line);
+  border-radius: 4px 14px 14px 14px;
+  box-shadow: none;
+  color: var(--okt-text-2);
+}
+
+html.okt-theme .taskDetails-addCommentButton {
+  background: var(--okt-panel);
+  border: 1px solid var(--okt-line);
+  border-radius: 12px;
+  box-shadow: none;
+  color: var(--okt-text-3);
+  transition: border-color 0.15s ease;
+}
+
+html.okt-theme .taskDetails-addCommentButton:hover {
+  border-color: var(--okt-accent);
+}
+
+html.okt-theme .taskDetails-commentReactButton {
+  color: var(--okt-text-3);
+}
+
+/* Comment reactions (👍 ❤ …) as pills; the user's own ones in accent. */
+html.okt-theme .taskDetails .reactionBar-reaction {
+  background-color: var(--okt-chip);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  box-shadow: none;
+  color: var(--okt-text-2);
+  padding: 0 8px;
+}
+
+html.okt-theme .taskDetails .reactionBar-reaction--byUser {
+  background-color: var(--okt-accent-soft);
+  border-color: var(--okt-accent);
+}
+
+/* Attachments & relations */
+html.okt-theme .taskDetails-attachmentWrapper {
+  background-color: transparent;
+  border-radius: 8px;
+}
+
+html.okt-theme
+  :is(
+    .taskDetails-attachmentName,
+    .taskDetails-relationGroupHeader,
+    .taskDetails-relationTaskName,
+    .taskDetails-relationTaskName:visited,
+    .taskDetails-subViewHeader-taskName,
+    .taskDetails-subViewHeader-title,
+    .taskDetails-onboarding-messageBox
+  ) {
+  color: var(--okt-text);
+}
+
+html.okt-theme
+  :is(
+    .taskDetails-relationPosition,
+    .taskDetails-relationsChangeView,
+    .taskDetails-attachmentsAddButtonByline,
+    .taskDetails-showMoreButton,
+    .taskDetails-textEditorNoPreview,
+    .taskDetails-toolbarButton,
+    .addTaskDialog-shortcutHint
+  ) {
+  color: var(--okt-text-3);
+}
+
+/* ── Editing (inputs, selects, text editor) ────────────────────────────── */
+
+html.okt-theme
+  :is(
+    .taskDetails-editInput:focus,
+    .taskDetails-editInput--active,
+    .taskDetails-addSubTaskInput:focus,
+    .taskDetails-editSubTaskInput:focus
+  ) {
+  background-color: var(--okt-surface);
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--okt-ring);
+  color: var(--okt-text);
+}
+
+html.okt-theme
+  :is(.taskDetails-editInput, .taskDetails-textEditorInput, .taskDetails-addSubTaskInput, .taskDetails-editSubTaskInput) {
+  color: var(--okt-text);
+}
+
+html.okt-theme
+  :is(
+    .taskDetails-editInput::placeholder,
+    .taskDetails-textEditorInput::placeholder
+  ) {
+  color: var(--okt-text-3);
+}
+
+html.okt-theme
+  :is(.taskDetails-editSelect, .taskDetails-editSelect[disabled]) {
+  border-bottom-color: var(--okt-line);
+  color: var(--okt-text);
+}
+
+html.okt-theme .taskDetails-editButton {
+  border-radius: 8px;
+  color: var(--okt-text-2);
+}
+
+html.okt-theme
+  :is(.taskDetails-editButton:hover, .taskDetails-editButton:focus) {
+  background-color: var(--okt-chip);
+}
+
+html.okt-theme .taskDetails-editButton--secondary {
+  color: var(--okt-text-3);
+}
+
+html.okt-theme .taskDetails-formButtons {
+  border-top-color: var(--okt-line);
+}
+
+html.okt-theme .taskDetails-textEditor--inputActive {
+  background-color: var(--okt-surface);
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--okt-ring);
+}
+
+html.okt-theme .taskDetails-textEditorToolbar--sticky {
+  background-color: var(--okt-surface);
+}
+
+html.okt-theme .taskDetails-textEditorToolbarTop {
+  border-bottom-color: var(--okt-line);
+}
+
+html.okt-theme .taskDetails-textEditorToolbarBottom {
+  border-top-color: var(--okt-line);
+}
+
+html.okt-theme .taskDetails-textEditorTab {
+  color: var(--okt-text-3);
+}
+
+html.okt-theme .taskDetails-textEditorTab--selected {
+  border-bottom-color: var(--okt-accent);
+  color: var(--okt-text);
+}
+
+html.okt-theme button.taskDetails-textEditorPrimaryButton:not([disabled]) {
+  background: var(--okt-accent-strong);
+  border-radius: 8px;
+}
+
+html.okt-theme
+  button.taskDetails-textEditorPrimaryButton:not([disabled]):hover {
+  background: color-mix(in srgb, var(--okt-accent-strong) 85%, #000);
+}
+
+/* KanbanFlow's generic neutral buttons (e.g. "Add relation"). Colored
+   variants (button--*) keep their own colors. */
+html.okt-theme :is(.taskDetails, .addTaskDialog) .button:not([class*='button--']) {
+  background: var(--okt-surface);
+  border: 1px solid var(--okt-line);
+  border-radius: 8px;
+  box-shadow: var(--okt-shadow-sm);
+  color: var(--okt-text);
+}
+
+html.okt-theme
+  :is(.taskDetails, .addTaskDialog)
+  .button:not([class*='button--']):hover {
+  background: color-mix(in srgb, var(--okt-accent) 12%, var(--okt-surface));
+  border-color: var(--okt-accent);
+}
+
+/* ── Floating action sidebar (Add, Move, Timer…, CI Build) ─────────────── */
+
+html.okt-theme .taskDetails-sidebar-innerWrapper {
+  padding: 22px 14px;
+}
+
+html.okt-theme .taskDetails-sidebarButton {
+  background-color: var(--okt-surface);
+  border: 1px solid var(--okt-line);
+  border-radius: 14px;
+  box-shadow: var(--okt-shadow-md);
+  height: 42px;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.15s ease;
+  width: 42px;
+}
+
+html.okt-theme
+  :is(
+    .taskDetails-sidebarButton:hover,
+    .taskDetails-sidebarButton:focus-visible,
+    .taskDetails-sidebar-buttonWrapper:hover > .taskDetails-sidebarButton
+  ) {
+  background-color: color-mix(in srgb, var(--okt-accent) 14%, var(--okt-surface));
+  border-color: var(--okt-accent);
+  transform: translateY(-1px);
+}
+
+html.okt-theme .taskDetails-sidebar-label {
+  background-color: var(--okt-surface);
+  border: 1px solid var(--okt-line);
+  border-radius: 8px;
+  box-shadow: var(--okt-shadow-sm);
+  color: var(--okt-text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+html.okt-theme
+  :is(
+    .taskDetails-sidebar-label:hover,
+    .taskDetails-sidebar-buttonWrapper:hover > .taskDetails-sidebar-label
+  ) {
+  color: var(--okt-text);
+}
+
+/* ── Add-task dialog extras ────────────────────────────────────────────── */
+
+html.okt-theme .addTaskDialog-iconButton {
+  border-radius: 8px;
+  color: var(--okt-text);
+}
+
+html.okt-theme .addTaskDialog-button {
+  background-color: var(--okt-chip);
+  border-radius: 8px;
+  color: var(--okt-text);
+}
+
+html.okt-theme .addTaskDialog-button:hover {
+  background-color: var(--okt-accent-soft);
+}
+
+/* ── Dark mode: icons ──────────────────────────────────────────────────── */
+
+/* Dark background-image icons → light. Solid color swatches excluded. */
+html.okt-theme[data-okt-theme-mode='dark']
+  :is(.taskDetails, .addTaskDialog)
+  :is(
+    [class*='icons-'],
+    .taskDetails-sidebar-buttonIcon,
+    .taskDetails-highlights-icon,
+    .taskDetails-sectionHeaderIcon,
+    .taskDetails-subTaskCheckboxIcon,
+    .taskDetails-textEditorTool,
+    .taskDetails-moreIcon,
+    .taskDetails-commentReactButton,
+    .taskDetails-dueDateRepeatIcon,
+    .addTaskDialog-icon,
+    .addTaskDialog-menuIcon
+  ):not([class*='-white']):not(.taskDetails-descriptionLimitedExpandButton):not(
+    .reactionBar-reactionIcon
+  ),
+html.okt-theme[data-okt-theme-mode='dark']
+  :is(.taskDetails-close, .addTaskDialog-close) {
+  filter: invert(0.88) hue-rotate(180deg);
+}
+
+/* Expand-description button: light disc + inversion = dark disc, light chevron. */
+html.okt-theme[data-okt-theme-mode='dark']
+  .taskDetails-descriptionLimitedExpandButton {
+  background-color: #e8edf5;
+  border-color: transparent;
+  box-shadow: none;
+  filter: invert(0.88) hue-rotate(180deg);
+}
+
+/* OpoKanbanTools' own side-rail buttons (CI Build, Sentry…) */
+html.okt-theme[data-okt-theme-mode='dark']
+  .okt-sidebarButton
+  svg.okt-bubble__icon {
+  color: var(--okt-text-2) !important;
+}

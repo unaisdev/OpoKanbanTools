@@ -2,7 +2,7 @@
 
 Chrome extension (Manifest V3) that adds custom **action bubbles** next to an open KanbanFlow task, backed by a plugin architecture and an options page for credentials and tool toggles.
 
-Ships the plugin architecture, admin panel, **CI Build** (GitHub Actions from a KanbanFlow task), **Sentry Actions** (resolve / assign / comment from the task rail), and **Board Timer** (start / stop the task timer straight from the board cards).
+Ships the plugin architecture, admin panel, **CI Build** (GitHub Actions from a KanbanFlow task), **Sentry Actions** (resolve / assign / comment from the task rail), **Board Timer** (start / stop the task timer straight from the board cards), and **Tema moderno** (a modern light / dark theme for KanbanFlow).
 
 ## Stack
 
@@ -138,12 +138,28 @@ Per-action controls on the linked Sentry issue: **resolve in next release**, **a
 
 Adds a ▶/■ button to every task card **on the board** to start or stop the KanbanFlow timer without opening the task. No credentials needed; disabled by default (opt-in from Options).
 
-- ▶ appears on hover (or always, with the **Mostrar siempre el botón** option); the card whose timer is running always shows a red ■
+- The button sits in the card's bottom-right corner (the last row keeps room for it); ▶ appears on hover (or always, with the **Mostrar siempre el botón** option); the card whose timer is running always shows a red ■
 - Clicking ▶ on another task while the timer is running stops the current one and starts the new one
 - Works through KanbanFlow's own UI (card context menu → *Start timer*, header *Stop* button), so it uses whatever mode the timer is in (stopwatch / pomodoro) and the time is logged as usual
 - Selectors live in `src/tools/board-timer/kanbanTimer.ts`; the board decoration in `boardTimer.ts`
 
+Settings fields support `text`, `password`, `boolean`, `select` and `color` (preset swatches from `options` + free picker, stored as `#rrggbb`).
+
 Board-level tools use the optional `mountBoard({ config })` hook of the plugin contract (must return a cleanup function). Tools without `renderModal` get no side-rail bubble.
+
+## Tema moderno (modern theme)
+
+Modern restyle of KanbanFlow, toggled from Options (disabled by default). No credentials needed.
+
+- **Apariencia**: *Sistema* (follows the OS light / dark setting live), *Claro* or *Oscuro*
+- **Estilo**: *Moderno*, *Sepia* (warm paper tones), *Nord* (cool arctic blues), *Solarized* or *Alto contraste* (accessibility: black / white, stronger borders, bolder names, visible focus). Every style has a light and a dark variant picked by **Apariencia**; palettes only redefine tokens (`palettes.css`)
+- **Color de acento**: preset swatches (índigo, azul, verde azulado, esmeralda, violeta, rosa, naranja, pizarra) or **any color** via the picker / hex box — used for the top header, the task selected in the timer, add-task buttons, selection and menus. A darker variant is derived automatically so white text on the header / timer keeps WCAG AA contrast (4.5:1), even for light picks like yellow
+- **Tarjetas compactas**: tighter cards to fit more tasks on screen
+- Cards become white (or dark) surfaces with a colored left stripe and a soft tint of the task color, rounded corners and hover elevation; labels are pills; dashed separators become hairlines; the column task count is a pill
+- KanbanFlow already exposes its board palette as `--board-*` CSS variables, so the theme remaps those and only restyles components where variables are not enough. Every rule is scoped under `html.okt-theme`, so disabling the tool restores the original look instantly
+- **Opened task** (task dialog) and add-task dialog redesigned natively in light and dark: colored top stripe + soft tint from the task color, property tiles (color, members, labels, times, custom fields), pill labels, description in a panel, clean section headers, comment bubbles, rounded floating action buttons and a blurred backdrop
+- Other KanbanFlow modals (settings, reports, confirmations) are rendered dark with an inversion filter in dark mode; images and avatars are re-inverted to keep their real colors
+- Styles live in `src/tools/modern-theme/theme.css` (board) and `taskDialog.css` (opened task); mounting / OS-scheme tracking in `theme.ts`
 
 ## Adding another tool later
 

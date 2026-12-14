@@ -2,7 +2,13 @@ import type { ReactNode } from 'react';
 
 export type GlobalSecretKey = 'github' | 'sentry';
 
-export type SettingsFieldType = 'text' | 'password' | 'boolean' | 'select';
+export type SettingsFieldType =
+  | 'text'
+  | 'password'
+  | 'boolean'
+  | 'select'
+  /** Hex color; `options` are the preset swatches. Stored as `#rrggbb`. */
+  | 'color';
 
 export type SettingsField = {
   key: string;

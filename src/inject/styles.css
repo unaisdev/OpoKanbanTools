@@ -199,8 +199,8 @@
 
 .okt-board-timer {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  right: 6px;
+  bottom: 6px;
   z-index: 3;
   width: 22px;
   height: 22px;
@@ -263,10 +263,11 @@ html.okt-board-timer-always .okt-board-timer {
   color: #ffffff;
 }
 
-/* Keep the task name clear of the always-visible stop button. */
-.task:has(> .okt-board-timer--running) > .task-name,
-html.okt-board-timer-always .task > .task-name {
-  padding-right: 22px;
+/* Button sits in the bottom-right corner: keep the card's last row (icons +
+   avatars, labels, "added to column"…) clear of it. Always reserved while
+   Board Timer is mounted so hovering never shifts the layout. */
+.task > :has(+ .okt-board-timer) {
+  padding-right: 26px;
 }
 
 /* The native context menu is opened programmatically to hit "Start timer". */
