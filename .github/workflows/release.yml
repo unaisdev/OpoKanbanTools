@@ -93,4 +93,4 @@ jobs:
             When a newer release exists, Options shows an update banner (checks GitHub Releases).
             Download the new zip, replace the folder contents (or load the new folder), then click **Reload** on `chrome://extensions`.
 
-            Silent CRX auto-update from Releases is only practical with enterprise policy / Linux self-hosting; this beta ships the zip + in-app update check.
+            Silent CRX auto-update from Releases is only practical with enterprise policy / Linux self-hosting; releases ship the zip + in-app update check.
