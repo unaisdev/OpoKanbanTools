@@ -28,7 +28,7 @@ function isSettingsEvent(value: unknown): value is OktEvent {
 export default defineContentScript({
   matches: ['https://kanbanflow.com/*', 'https://*.kanbanflow.com/*'],
   runAt: 'document_idle',
-  async main() {
+  async main(ctx) {
     injectCss(injectStyles);
 
     let settings: PublicSettings = await sendMessage({ type: 'GET_SETTINGS' });
@@ -58,13 +58,12 @@ export default defineContentScript({
       void sendMessage({ type: 'GET_SETTINGS' }).then(applySettings);
     });
 
-    window.addEventListener(
-      'unload',
-      () => {
-        stop();
-        unmountBoardFeatures();
-      },
-      { once: true },
-    );
+    // KanbanFlow's Permissions-Policy forbids `unload` listeners; a page that
+    // goes away needs no cleanup anyway. Clean up when the extension is
+    // reloaded or updated, so no stale UI stays on the open board.
+    ctx.onInvalidated(() => {
+      stop();
+      unmountBoardFeatures();
+    });
   },
 });
