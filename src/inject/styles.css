@@ -336,3 +336,37 @@ html[data-okt-theme-mode='dark'] .okt-task-headbtn:hover,
 html[data-okt-theme-mode='dark'] .okt-task-headbtn:focus-visible {
   background-color: rgba(255, 255, 255, 0.1);
 }
+
+/* Icon button in the board header, next to KanbanFlow's search / filter. */
+.okt-header-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  margin: 0 0 0 6px;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.7;
+  transition:
+    background-color 0.12s ease,
+    opacity 0.12s ease;
+}
+
+.okt-header-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.okt-header-btn:hover,
+.okt-header-btn:focus-visible,
+.okt-header-btn[aria-expanded='true'] {
+  opacity: 1;
+  background: rgba(127, 127, 127, 0.14);
+}

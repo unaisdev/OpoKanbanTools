@@ -7,6 +7,7 @@ import './label-colors';
 import './stale-tasks';
 import './fire-alert';
 import './focus-mode';
+import './my-day';
 import './okr-tasks';
 import './estimate-summary';
 import './pr-status';

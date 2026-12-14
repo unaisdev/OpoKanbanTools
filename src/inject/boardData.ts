@@ -29,13 +29,43 @@ export type BoardUser = {
   fullName: string;
 };
 
+/** A stretch of time the current user logged on one task. */
+export type TimeSegment = {
+  taskId: string;
+  /** ms since epoch. */
+  start: number;
+  end: number;
+};
+
+/** The current user's timer when the page loaded. */
+export type TimerSnapshot = {
+  running: boolean;
+  taskId: string | null;
+  /** ms since epoch the current stretch started (running only). */
+  since: number | null;
+  mode: string | null;
+};
+
 export type BoardData = {
   /** Current user id (matches `avatarimg_<id>_…` avatar classes). */
   userId: string | null;
   columns: BoardColumn[];
   users: Map<string, BoardUser>;
   tasks: Map<string, BoardTask>;
+  /** Time the current user logged today, up to page load (finished stretches). */
+  todayLog: TimeSegment[];
+  timer: TimerSnapshot | null;
   loadedAt: number;
+};
+
+type RawWorkEntry = {
+  userId?: string;
+  startTimestamp?: string;
+  timerMode?: string;
+  actions?: Array<{
+    taskId?: string;
+    end?: { timestamp?: string };
+  }>;
 };
 
 type RawBootstrap = {
@@ -43,6 +73,23 @@ type RawBootstrap = {
   columns?: Array<{ uniqueId?: string; name?: string }>;
   users?: Array<{ _id?: string; fullName?: string }>;
   customFields?: Array<{ _id?: string; name?: string }>;
+  timerLogData?: {
+    workEntries?: RawWorkEntry[];
+    manualTimeEntries?: Array<{
+      userId?: string;
+      taskId?: string;
+      startTimestamp?: string;
+      endTimestamp?: string;
+    }>;
+  };
+  timerState?: {
+    clients?: Array<{
+      userId?: string;
+      mode?: string;
+      selectedTaskId?: string;
+      workEntry?: RawWorkEntry;
+    }>;
+  };
   taskSections?: Array<{
     tasks?: Array<{
       _id?: string;
@@ -111,6 +158,8 @@ function build(raw: RawBootstrap): BoardData {
     }
   }
 
+  const { todayLog, timer } = buildTimer(raw);
+
   const users = new Map<string, BoardUser>();
   for (const u of raw.users ?? []) {
     if (u._id) users.set(u._id, { id: u._id, fullName: u.fullName ?? '' });
@@ -123,7 +172,64 @@ function build(raw: RawBootstrap): BoardData {
       .map((c) => ({ id: c.uniqueId as string, name: c.name ?? '' })),
     users,
     tasks,
+    todayLog,
+    timer,
     loadedAt: Date.now(),
+  };
+}
+
+/**
+ * Splits a work entry into one stretch per task: each action ends a stretch
+ * that started at the entry's start or at the previous action's end. The
+ * last action of a running entry has no end yet (left out here).
+ */
+function entrySegments(entry: RawWorkEntry): { done: TimeSegment[]; openFrom: number | null; openTask: string | null } {
+  const done: TimeSegment[] = [];
+  let from = toTimestamp(entry.startTimestamp);
+  let openTask: string | null = null;
+  for (const action of entry.actions ?? []) {
+    const end = toTimestamp(action.end?.timestamp);
+    if (end === null) {
+      openTask = action.taskId ?? null;
+      break;
+    }
+    if (from !== null && action.taskId && end > from) {
+      done.push({ taskId: action.taskId, start: from, end });
+    }
+    from = end;
+  }
+  return { done, openFrom: openTask ? from : null, openTask };
+}
+
+function buildTimer(raw: RawBootstrap): { todayLog: TimeSegment[]; timer: TimerSnapshot | null } {
+  const me = raw.userId;
+  const todayLog: TimeSegment[] = [];
+  for (const entry of raw.timerLogData?.workEntries ?? []) {
+    if (me && entry.userId && entry.userId !== me) continue;
+    todayLog.push(...entrySegments(entry).done);
+  }
+  for (const manual of raw.timerLogData?.manualTimeEntries ?? []) {
+    if (me && manual.userId && manual.userId !== me) continue;
+    const start = toTimestamp(manual.startTimestamp);
+    const end = toTimestamp(manual.endTimestamp);
+    if (manual.taskId && start !== null && end !== null && end > start) {
+      todayLog.push({ taskId: manual.taskId, start, end });
+    }
+  }
+
+  const client = raw.timerState?.clients?.find((c) => c.userId === me);
+  if (!client) return { todayLog, timer: null };
+  const running = client.mode === 'running';
+  const open = running && client.workEntry ? entrySegments(client.workEntry) : null;
+  if (open) todayLog.push(...open.done);
+  return {
+    todayLog,
+    timer: {
+      running,
+      taskId: open?.openTask ?? client.selectedTaskId ?? null,
+      since: open?.openFrom ?? null,
+      mode: client.workEntry?.timerMode ?? null,
+    },
   };
 }
 
