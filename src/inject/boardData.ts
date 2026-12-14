@@ -22,6 +22,8 @@ export type BoardTask = {
   /** Custom field values keyed by field name (e.g. `Link PR`). */
   customFields: Record<string, string>;
   memberIds: string[];
+  /** Markdown description at page load ('' when empty). */
+  description: string;
 };
 
 export type BoardUser = {
@@ -97,6 +99,7 @@ type RawBootstrap = {
       columnAddTimestamp?: string | number;
       customFields?: Array<{ customFieldId?: string; value?: unknown }>;
       members?: Array<{ userId?: string }>;
+      description?: string;
     }>;
   }>;
 };
@@ -154,6 +157,7 @@ function build(raw: RawBootstrap): BoardData {
         memberIds: (t.members ?? [])
           .map((m) => m.userId)
           .filter((id): id is string => Boolean(id)),
+        description: typeof t.description === 'string' ? t.description : '',
       });
     }
   }
