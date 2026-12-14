@@ -126,9 +126,17 @@ def send_message(obj):
 
 
 def main_checkout(msg):
-    repo = os.path.realpath(os.path.expanduser(str(msg.get("repoPath") or "~/Workspace/react-web-app")))
-    if not os.path.isdir(os.path.join(repo, ".git")):
-        raise HostError(f"{repo} no es el checkout principal de un repositorio git.")
+    raw = str(msg.get("repoPath") or "").strip()
+    if not raw:
+        raise HostError("Falta el checkout principal. Elígelo en el diálogo: cada equipo lo tiene en una carpeta distinta.")
+    repo = os.path.realpath(os.path.expanduser(raw))
+    git_entry = os.path.join(repo, ".git")
+    if not os.path.exists(repo):
+        raise HostError(f"{repo} no existe. Elige el checkout de este equipo.")
+    if os.path.isfile(git_entry):
+        raise HostError(f"{repo} es un worktree, no el checkout principal.")
+    if not os.path.isdir(git_entry):
+        raise HostError(f"{repo} no es un repositorio git.")
     return repo
 
 
@@ -593,7 +601,20 @@ ORCA_CANDIDATES = [
 ]
 
 
-def orca_bin():
+def orca_bin(override=""):
+    """Resolve the orca binary. `override` is this machine's path (binary or .app)."""
+    chosen = str(override or "").strip()
+    if chosen:
+        path = os.path.expanduser(chosen)
+        if path.endswith(".app") and os.path.isdir(path):
+            bundled = os.path.join(path, "Contents", "Resources", "bin", "orca")
+            if os.path.exists(bundled):
+                return bundled
+        if os.path.exists(path):
+            return path
+        raise HostError(
+            f"No se encuentra orca en {path}. Déjalo vacío para buscarlo, o pon la ruta del binario o de Orca.app."
+        )
     if ORCA_PATH and not ORCA_PATH.startswith("__") and os.path.exists(ORCA_PATH):
         return ORCA_PATH
     for candidate in ORCA_CANDIDATES:
@@ -604,8 +625,8 @@ def orca_bin():
     return shutil.which("orca", path=path)
 
 
-def orca(*args, timeout=180):
-    binary = orca_bin()
+def orca(*args, timeout=180, orca_path=""):
+    binary = orca_bin(orca_path)
     if not binary:
         raise HostError("No se encuentra el comando orca en este equipo.")
     try:
@@ -632,17 +653,19 @@ def orca(*args, timeout=180):
     return data.get("result", data)
 
 
-def ensure_orca_open():
+def ensure_orca_open(orca_path=""):
     try:
-        orca("status", timeout=20)
+        orca("status", timeout=20, orca_path=orca_path)
     except HostError:
-        orca("open", timeout=60)
-        orca("status", timeout=30)
+        orca("open", timeout=60, orca_path=orca_path)
+        orca("status", timeout=30, orca_path=orca_path)
 
 
-def orca_worktrees(repo):
+def orca_worktrees(repo, orca_path=""):
     try:
-        result = orca("worktree", "list", "--repo", f"path:{repo}", "--limit", "200", timeout=40)
+        result = orca(
+            "worktree", "list", "--repo", f"path:{repo}", "--limit", "200", timeout=40, orca_path=orca_path
+        )
     except HostError as err:
         text = str(err).lower()
         if "not found" in text or "selector" in text or "no orca" in text:
@@ -672,14 +695,45 @@ def orca_result_path(result):
     return result.get("path")
 
 
+def list_repos(msg):
+    """Main checkouts Orca already knows on this machine. Empty if orca is absent."""
+    orca_path = str(msg.get("orcaPath") or "")
+    binary = orca_bin(orca_path)
+    if not binary:
+        return {"repos": [], "orca": None}
+    try:
+        result = orca("repo", "list", timeout=40, orca_path=orca_path)
+    except HostError:
+        ensure_orca_open(orca_path)
+        result = orca("repo", "list", timeout=40, orca_path=orca_path)
+    items = result.get("repos") if isinstance(result, dict) else None
+    repos = []
+    if isinstance(items, list):
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            path = str(item.get("path") or "")
+            if not path:
+                continue
+            name = str(item.get("displayName") or os.path.basename(path.rstrip("/")))
+            remote = ""
+            ident = item.get("gitRemoteIdentity")
+            if isinstance(ident, dict):
+                remote = str(ident.get("canonicalKey") or "")
+            repos.append({"path": path, "name": name, "remote": remote})
+    repos.sort(key=lambda repo: repo["name"].lower())
+    return {"repos": repos, "orca": binary}
+
+
 def orca_task(msg):
     task_id = valid_task_id(msg)
     repo = main_checkout(msg)
     branch = valid_branch(repo, msg)
     url = f"https://kanbanflow.com/t/{task_id}"
     ref = f"refs/heads/{branch}"
+    orca_path = str(msg.get("orcaPath") or "")
 
-    ensure_orca_open()
+    ensure_orca_open(orca_path)
     git_path = existing_worktree(repo, branch)
     if git_path == repo:
         raise HostError(
@@ -687,7 +741,7 @@ def orca_task(msg):
         )
 
     match = None
-    for item in orca_worktrees(repo):
+    for item in orca_worktrees(repo, orca_path):
         if not isinstance(item, dict):
             continue
         item_path = orca_item_path(item)
@@ -701,7 +755,7 @@ def orca_task(msg):
             raise HostError(
                 f"La rama {branch} está en el checkout principal; cámbiala allí antes de abrir un worktree."
             )
-        orca("worktree", "activate", "--worktree", f"path:{path}", timeout=60)
+        orca("worktree", "activate", "--worktree", f"path:{path}", timeout=60, orca_path=orca_path)
         return {
             "space": None,
             "path": path,
@@ -748,7 +802,7 @@ def orca_task(msg):
             base_used, _start = resolve_base(repo, msg.get("base"))
             create_args.extend(["--base-branch", base_used])
 
-    created = orca(*create_args, timeout=300)
+    created = orca(*create_args, timeout=300, orca_path=orca_path)
     path = orca_result_path(created) or existing_worktree(repo, branch)
     if not path:
         raise HostError("Orca ha creado el worktree pero no ha devuelto su ruta.")
@@ -781,6 +835,8 @@ def main():
             })
         elif action == "suggest-branch":
             send_message({"ok": True, "data": suggest_branch(msg)})
+        elif action == "list-repos":
+            send_message({"ok": True, "data": list_repos(msg)})
         elif action == "list-branches":
             send_message({"ok": True, "data": list_branches(msg)})
         elif action == "branch-info":

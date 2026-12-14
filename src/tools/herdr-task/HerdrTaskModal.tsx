@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ToolModalProps } from '@/src/core/types';
 import { proposeBranch } from './branchName';
-import { herdrApi } from './client';
+import { herdrApi, saveRepoPath } from './client';
 import {
   isValidBase,
   isValidBranch,
@@ -9,10 +9,32 @@ import {
   type BranchInfo,
   type HerdrAppResult,
   type HerdrLaunchResult,
+  type KnownRepo,
 } from './nativeHost';
 import styles from './HerdrTaskModal.module.css';
 
-export const DEFAULT_REPO = '~/Workspace/react-web-app';
+/** Empty: each machine picks its own checkout. The old shared default is only recognized to replace it. */
+export const DEFAULT_REPO = '';
+const LEGACY_REPO = '~/Workspace/react-web-app';
+
+type ReposState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'ready'; repos: KnownRepo[] }
+  | { kind: 'error'; message: string };
+
+function configuredRepo(config: Record<string, unknown>): string {
+  return typeof config.repoPath === 'string' ? config.repoPath.trim() : '';
+}
+
+function configuredOrca(config: Record<string, unknown>): string {
+  return typeof config.orcaPath === 'string' ? config.orcaPath.trim() : '';
+}
+
+/** The board's app, wherever this machine cloned it. Two clones means the person picks. */
+function isBoardRepo(repo: KnownRepo): boolean {
+  return repo.name === 'react-web-app' || repo.remote.toLowerCase().endsWith('/react-web-app');
+}
 
 /** Where the task opens. Another manager is a new value plus a host action. */
 export type OpenTarget = 'app' | 'tui' | 'orca';
@@ -120,10 +142,14 @@ function howText(result: HerdrAppResult): string {
 }
 
 export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
-  const repoPath =
-    typeof config.repoPath === 'string' && config.repoPath.trim()
-      ? config.repoPath.trim()
-      : DEFAULT_REPO;
+  const storedRepo = configuredRepo(config);
+  const untouchedRepo = storedRepo === '' || storedRepo === LEGACY_REPO;
+  const orcaPath = configuredOrca(config);
+  const [repoDraft, setRepoDraft] = useState(untouchedRepo ? '' : storedRepo);
+  const [repos, setRepos] = useState<ReposState>({ kind: 'idle' });
+  const [repoSettled, setRepoSettled] = useState(!untouchedRepo);
+  const savedRepo = useRef(untouchedRepo ? '' : storedRepo);
+  const repoPath = repoDraft.trim();
   const target: OpenTarget =
     config.target === 'tui' || config.target === 'orca' || config.target === 'app'
       ? config.target
@@ -184,9 +210,53 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
     };
   }, []);
 
+  // Orca's checkouts on this machine. A path nobody chose yet is filled when there is one clone of the board repo.
+  useEffect(() => {
+    if (!hostReady) return;
+    let cancelled = false;
+    setRepos({ kind: 'loading' });
+    herdrApi
+      .listRepos(orcaPath)
+      .then((list) => {
+        if (cancelled) return;
+        setRepos({ kind: 'ready', repos: list.repos });
+        if (!untouchedRepo) {
+          setRepoSettled(true);
+          return;
+        }
+        const matches = list.repos.filter(isBoardRepo);
+        const match = matches.length === 1 ? matches[0] : undefined;
+        if (match) {
+          savedRepo.current = match.path;
+          setRepoDraft(match.path);
+          void saveRepoPath(match.path);
+        } else if (storedRepo) {
+          setRepoDraft(storedRepo);
+        }
+        setRepoSettled(true);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setRepos({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
+        if (untouchedRepo && storedRepo) setRepoDraft(storedRepo);
+        setRepoSettled(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hostReady, orcaPath, storedRepo, untouchedRepo]);
+
+  function chooseRepo(path: string) {
+    const next = path.trim();
+    setRepoDraft(next);
+    if (!next || next === savedRepo.current) return;
+    savedRepo.current = next;
+    void saveRepoPath(next);
+  }
+
   // Bases for a new branch: origin's branches (fetched) and the local ones.
   useEffect(() => {
-    if (!needsBranch || !hostReady) return;
+    if (!needsBranch || !hostReady || !repoSettled || !repoPath) return;
     let cancelled = false;
     setBases({ kind: 'loading' });
     herdrApi
@@ -202,7 +272,7 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
     return () => {
       cancelled = true;
     };
-  }, [needsBranch, hostReady, repoPath]);
+  }, [needsBranch, hostReady, repoSettled, repoPath]);
 
   /** English description for the branch, written by Claude through the host. */
   async function generateBranch() {
@@ -220,7 +290,7 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
 
   // What creating the worktree of this branch would do (debounced).
   useEffect(() => {
-    if (!needsBranch || !hostReady || !branchValid) {
+    if (!needsBranch || !hostReady || !repoSettled || !repoPath || !branchValid) {
       setInfo({ kind: 'idle' });
       return;
     }
@@ -242,7 +312,7 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [needsBranch, hostReady, branchValid, repoPath, trimmedBranch]);
+  }, [needsBranch, hostReady, repoSettled, branchValid, repoPath, trimmedBranch]);
 
   const branchBlocked =
     info.kind === 'ready' &&
@@ -252,6 +322,8 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
   const baseBlocked = usesBase && !baseValid;
   const canRun =
     !!task.taskId &&
+    !!repoPath &&
+    repoSettled &&
     hostReady &&
     launch.kind !== 'running' &&
     (!needsBranch ||
@@ -267,6 +339,7 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
           repoPath,
           trimmedBranch,
           effectiveBase,
+          orcaPath,
         );
         setLaunch({ kind: 'done-orca', result });
       } else if (target === 'app') {
@@ -316,6 +389,63 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
             No se ha detectado el ID de la tarea. Cierra la tarea, vuelve a abrirla desde el
             tablero e inténtalo de nuevo.
           </div>
+        )}
+      </div>
+
+      <div className={styles.section}>
+        <label className={styles.sectionTitle} htmlFor="okt-herdr-repo">
+          Repo
+        </label>
+        {repos.kind === 'ready' && repos.repos.length > 0 ? (
+          <select
+            id="okt-herdr-repo"
+            className={styles.input}
+            value={repos.repos.some((repo) => repo.path === repoPath) ? repoPath : ''}
+            disabled={busy}
+            onChange={(e) => {
+              if (e.target.value) chooseRepo(e.target.value);
+            }}
+          >
+            <option value="">Elige un checkout de este equipo</option>
+            {repos.repos.map((repo) => (
+              <option key={repo.path} value={repo.path}>
+                {repo.name} — {repo.path}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        <input
+          id={repos.kind === 'ready' && repos.repos.length > 0 ? undefined : 'okt-herdr-repo'}
+          className={styles.input}
+          value={repoDraft}
+          placeholder="Ruta del checkout principal en este equipo"
+          spellCheck={false}
+          autoComplete="off"
+          disabled={busy}
+          onChange={(e) => setRepoDraft(e.target.value)}
+          onBlur={() => chooseRepo(repoDraft)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void run();
+          }}
+        />
+        {hostReady && (repos.kind === 'loading' || !repoSettled) ? (
+          <p className={styles.muted}>
+            <span className={styles.spinner} />
+            Buscando los repos de Orca en este equipo…
+          </p>
+        ) : !repoPath ? (
+          <p className={styles.fieldWarn}>
+            Falta el checkout principal. Elígelo arriba o escribe su ruta: no es la misma en todos
+            los equipos.
+          </p>
+        ) : repos.kind === 'error' ? (
+          <p className={styles.fieldWarn}>
+            No se han podido listar los repos de Orca ({repos.message}). Escribe la ruta del clon.
+          </p>
+        ) : (
+          <p className={styles.muted}>
+            Carpeta del clon en este equipo. Se guarda solo en este navegador.
+          </p>
         )}
       </div>
 
