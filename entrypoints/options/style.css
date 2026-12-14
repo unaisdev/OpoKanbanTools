@@ -110,3 +110,69 @@ body {
     align-items: stretch;
   }
 }
+
+/* Toolbar popup (entrypoints/popup): same UI, one column, compact. Chrome
+   caps popups at 800×600, so the page scrolls inside. */
+html.okt-popup,
+html.okt-popup body {
+  width: 440px;
+  min-height: 0;
+}
+
+html.okt-popup .okt-page {
+  width: auto;
+  padding: 0 12px 14px;
+}
+
+.okt-popup-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -12px 12px;
+  padding: 12px;
+  border-bottom: 1px solid var(--okt-line);
+  background: var(--okt-bg);
+}
+
+html.okt-popup .okt-brand {
+  font-size: 22px;
+}
+
+.okt-popup-open {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border: 1px solid rgba(15, 107, 92, 0.28);
+  border-radius: 999px;
+  background: var(--okt-accent-soft);
+  color: var(--okt-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.okt-popup-open:hover,
+.okt-popup-open:focus-visible {
+  background: var(--okt-accent);
+  color: #fff;
+  outline: 0;
+}
+
+html.okt-popup .okt-stack {
+  gap: 12px;
+}
+
+/* minmax(0, …): long nowrap config summaries must not widen the cards past
+   the popup (Section clips its overflow). */
+html.okt-popup :is(.okt-credentials, .okt-tools) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+html.okt-popup :is(.okt-credentials, .okt-tools) > * {
+  min-width: 0;
+}

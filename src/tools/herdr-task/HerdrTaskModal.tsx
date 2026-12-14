@@ -1,0 +1,518 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { ToolModalProps } from '@/src/core/types';
+import { proposeBranch } from './branchName';
+import { herdrApi } from './client';
+import {
+  isValidBase,
+  isValidBranch,
+  type BaseBranches,
+  type BranchInfo,
+  type HerdrAppResult,
+  type HerdrLaunchResult,
+} from './nativeHost';
+import styles from './HerdrTaskModal.module.css';
+
+export const DEFAULT_REPO = '~/Workspace/react-web-app';
+
+/** Where the task opens: the Herdr desktop app or the Herdr TUI. */
+export type HerdrTarget = 'app' | 'tui';
+export const DEFAULT_TARGET: HerdrTarget = 'app';
+
+type HostState =
+  | { kind: 'checking' }
+  | { kind: 'missing' }
+  | { kind: 'ready'; herdr: string | null; herdrApp: string | null; version: number }
+  | { kind: 'error'; message: string };
+
+type LaunchState =
+  | { kind: 'idle' }
+  | { kind: 'running' }
+  | { kind: 'done-tui'; result: HerdrLaunchResult }
+  | { kind: 'done-app'; result: HerdrAppResult }
+  | { kind: 'error'; message: string };
+
+type SuggestState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'done'; branch: string }
+  | { kind: 'error'; message: string };
+
+type BasesState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'ready'; bases: BaseBranches }
+  | { kind: 'error'; message: string };
+
+type InfoState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'ready'; info: BranchInfo }
+  | { kind: 'error'; message: string };
+
+const SOURCE_HINT = {
+  link: 'Rama enlazada en la tarea.',
+  labels: 'Tipo y ámbito según las etiquetas tp: / pr:; descripción en inglés escrita por Claude.',
+  title: 'Sin etiqueta tp:, el tipo se deduce del título; descripción en inglés escrita por Claude.',
+} as const;
+
+const FALLBACK_BASE = 'origin/main';
+
+/** Connector version with the base branch (`list-branches`, `base`). */
+const APP_HOST_VERSION = 4;
+
+/** The branch already exists (worktree, local or remote): the base is not used. */
+function branchExists(info: BranchInfo): boolean {
+  return info.worktree || info.local || info.remote === true;
+}
+
+function describeBranch(
+  info: BranchInfo,
+  base: string,
+): { text: string; tone: 'muted' | 'warn' | 'error' } {
+  if (info.isMain) {
+    return { text: 'La rama está en el checkout principal: cámbiala allí antes.', tone: 'error' };
+  }
+  if (info.worktree) return { text: `Ya tiene worktree: se abre ${info.path}.`, tone: 'warn' };
+  if (info.pathTaken) return { text: `${info.path} ya existe y no es su worktree.`, tone: 'error' };
+  if (info.local) return { text: `La rama ya existe en local: worktree en ${info.path}.`, tone: 'warn' };
+  if (info.remote) {
+    return { text: `La rama existe en origin: se sigue en un worktree en ${info.path}.`, tone: 'warn' };
+  }
+  const unknown = info.remote === null ? ' (no se ha podido consultar origin)' : '';
+  return { text: `Rama nueva desde ${base}${unknown}: ${info.path}`, tone: 'muted' };
+}
+
+function howText(result: HerdrAppResult): string {
+  switch (result.how) {
+    case 'existing':
+      return 'worktree que ya existía';
+    case 'local':
+      return 'worktree nuevo de la rama local';
+    case 'remote':
+      return 'worktree nuevo siguiendo la rama de origin';
+    case 'new':
+      return `rama y worktree nuevos desde ${result.base ?? FALLBACK_BASE}`;
+  }
+}
+
+export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
+  const repoPath =
+    typeof config.repoPath === 'string' && config.repoPath.trim()
+      ? config.repoPath.trim()
+      : DEFAULT_REPO;
+  const target: HerdrTarget = config.target === 'tui' ? 'tui' : DEFAULT_TARGET;
+  const proposal = useMemo(() => proposeBranch(task), [task]);
+
+  const [host, setHost] = useState<HostState>({ kind: 'checking' });
+  const [launch, setLaunch] = useState<LaunchState>({ kind: 'idle' });
+  const [copied, setCopied] = useState(false);
+  const [branch, setBranch] = useState(proposal.branch);
+  const [info, setInfo] = useState<InfoState>({ kind: 'idle' });
+  const [suggest, setSuggest] = useState<SuggestState>({ kind: 'idle' });
+  const [bases, setBases] = useState<BasesState>({ kind: 'idle' });
+  /** Typed base; empty means origin's default branch. */
+  const [base, setBase] = useState('');
+
+  const extensionId = browser.runtime.id;
+  const installCommand = `./native-host/install.sh ${extensionId}`;
+  const taskUrl = task.taskId ? `https://kanbanflow.com/t/${task.taskId}` : null;
+  const trimmedBranch = branch.trim();
+  const branchValid = isValidBranch(trimmedBranch);
+  // Hosts installed before the app mode / English branch names.
+  const outdatedHost = host.kind === 'ready' && host.version < APP_HOST_VERSION;
+  const hostReady = host.kind === 'ready' && !(target === 'app' && outdatedHost);
+  const defaultBase = bases.kind === 'ready' ? bases.bases.default : FALLBACK_BASE;
+  const effectiveBase = base.trim() || defaultBase;
+  const baseValid = isValidBase(effectiveBase);
+  const baseKnown = bases.kind !== 'ready' || bases.bases.branches.includes(effectiveBase);
+
+  useEffect(() => {
+    let cancelled = false;
+    herdrApi
+      .ping()
+      .then((res) => {
+        if (cancelled) return;
+        setHost(
+          res.installed
+            ? {
+                kind: 'ready',
+                herdr: res.herdr,
+                herdrApp: res.herdrApp ?? null,
+                version: res.version,
+              }
+            : { kind: 'missing' },
+        );
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setHost({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Bases for a new branch: origin's branches (fetched) and the local ones.
+  useEffect(() => {
+    if (target !== 'app' || !hostReady) return;
+    let cancelled = false;
+    setBases({ kind: 'loading' });
+    herdrApi
+      .listBranches(repoPath)
+      .then((res) => {
+        if (!cancelled) setBases({ kind: 'ready', bases: res });
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setBases({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [target, hostReady, repoPath]);
+
+  /** English description for the branch, written by Claude through the host. */
+  async function generateBranch() {
+    if (!hostReady || suggest.kind === 'loading' || !task.title.trim()) return;
+    setSuggest({ kind: 'loading' });
+    try {
+      const res = await herdrApi.suggestBranch(task.title, task.descriptionText);
+      const suggested = `${proposal.prefix}${res.description}`;
+      setSuggest({ kind: 'done', branch: suggested });
+      setBranch(suggested);
+    } catch (err) {
+      setSuggest({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  // What creating the worktree of this branch would do (debounced).
+  useEffect(() => {
+    if (target !== 'app' || !hostReady || !branchValid) {
+      setInfo({ kind: 'idle' });
+      return;
+    }
+    let cancelled = false;
+    setInfo({ kind: 'loading' });
+    const timer = window.setTimeout(() => {
+      herdrApi
+        .branchInfo(repoPath, trimmedBranch)
+        .then((res) => {
+          if (!cancelled) setInfo({ kind: 'ready', info: res });
+        })
+        .catch((err: unknown) => {
+          if (!cancelled) {
+            setInfo({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
+          }
+        });
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [target, hostReady, branchValid, repoPath, trimmedBranch]);
+
+  const branchBlocked =
+    info.kind === 'ready' && (info.info.isMain || info.info.pathTaken);
+  // The base only matters for a new branch.
+  const usesBase = !(info.kind === 'ready' && branchExists(info.info));
+  const baseBlocked = usesBase && !baseValid;
+  const canRun =
+    !!task.taskId &&
+    hostReady &&
+    launch.kind !== 'running' &&
+    (target === 'tui' ||
+      (branchValid && !branchBlocked && !baseBlocked && suggest.kind !== 'loading'));
+
+  async function run() {
+    if (!task.taskId || !canRun) return;
+    setLaunch({ kind: 'running' });
+    try {
+      if (target === 'app') {
+        const result = await herdrApi.launchApp(
+          task.taskId,
+          repoPath,
+          trimmedBranch,
+          effectiveBase,
+        );
+        setLaunch({ kind: 'done-app', result });
+      } else {
+        const result = await herdrApi.launch(task.taskId, repoPath);
+        setLaunch({ kind: 'done-tui', result });
+      }
+    } catch (err) {
+      setLaunch({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  async function copyCommand() {
+    try {
+      await navigator.clipboard.writeText(installCommand);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  const done = launch.kind === 'done-app' || launch.kind === 'done-tui';
+  const branchStatus = info.kind === 'ready' ? describeBranch(info.info, effectiveBase) : null;
+  const busy = launch.kind === 'running';
+
+  return (
+    <div className={styles.root}>
+      <div className={styles.section}>
+        <div className={styles.sectionTitle}>Tarea</div>
+        <p className={styles.taskTitle}>{task.title || 'Sin título'}</p>
+        {taskUrl ? (
+          <a className={styles.mono} href={taskUrl} target="_blank" rel="noreferrer">
+            {taskUrl}
+          </a>
+        ) : (
+          <div className={styles.error}>
+            No se ha detectado el ID de la tarea. Cierra la tarea, vuelve a abrirla desde el
+            tablero e inténtalo de nuevo.
+          </div>
+        )}
+      </div>
+
+      {target === 'app' ? (
+        <div className={styles.section}>
+          <label className={styles.sectionTitle} htmlFor="okt-herdr-branch">
+            Rama
+          </label>
+          <div className={styles.inputRow}>
+            <input
+              id="okt-herdr-branch"
+              className={styles.input}
+              value={branch}
+              spellCheck={false}
+              autoComplete="off"
+              disabled={busy || suggest.kind === 'loading'}
+              onChange={(e) => setBranch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void run();
+              }}
+            />
+            <button
+              type="button"
+              className={styles.button}
+              disabled={!hostReady || busy || suggest.kind === 'loading' || !task.title.trim()}
+              title="Claude escribe la descripción en inglés a partir del título y la descripción de la tarea"
+              onClick={() => void generateBranch()}
+            >
+              {suggest.kind === 'loading' ? (
+                <>
+                  <span className={styles.spinner} />
+                  Generando…
+                </>
+              ) : (
+                'Generar en inglés'
+              )}
+            </button>
+          </div>
+          {!branchValid && trimmedBranch ? (
+            <p className={styles.fieldError}>Nombre de rama no válido.</p>
+          ) : suggest.kind === 'loading' ? (
+            <p className={styles.muted}>Claude está escribiendo la descripción en inglés…</p>
+          ) : suggest.kind === 'error' ? (
+            <p className={styles.fieldWarn}>
+              No se ha podido generar ({suggest.message}). Escribe la descripción en inglés.
+            </p>
+          ) : (
+            <p className={styles.muted}>
+              {trimmedBranch === proposal.branch && proposal.source === 'link'
+                ? SOURCE_HINT.link
+                : suggest.kind === 'done' && trimmedBranch === suggest.branch
+                  ? SOURCE_HINT[proposal.source]
+                  : trimmedBranch === proposal.branch
+                    ? 'Descripción sacada del título: pulsa «Generar en inglés» para que Claude la escriba en inglés.'
+                    : 'Formato: tipo/ámbito-descripción en inglés (fix/app-…, feat/web-…).'}
+            </p>
+          )}
+          {info.kind === 'loading' ? (
+            <p className={styles.muted}>
+              <span className={styles.spinner} />
+              Comprobando la rama…
+            </p>
+          ) : null}
+          {branchStatus ? (
+            <p
+              className={
+                branchStatus.tone === 'error'
+                  ? styles.fieldError
+                  : branchStatus.tone === 'warn'
+                    ? styles.fieldWarn
+                    : styles.muted
+              }
+            >
+              {branchStatus.text}
+            </p>
+          ) : null}
+          {info.kind === 'error' ? <p className={styles.fieldError}>{info.message}</p> : null}
+        </div>
+      ) : null}
+
+      {target === 'app' ? (
+        <div className={styles.section}>
+          <label className={styles.sectionTitle} htmlFor="okt-herdr-base">
+            Base
+          </label>
+          <input
+            id="okt-herdr-base"
+            className={styles.input}
+            list="okt-herdr-bases"
+            value={base}
+            placeholder={defaultBase}
+            spellCheck={false}
+            autoComplete="off"
+            disabled={busy}
+            onChange={(e) => setBase(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void run();
+            }}
+          />
+          <datalist id="okt-herdr-bases">
+            {bases.kind === 'ready'
+              ? bases.bases.branches.map((name) => <option key={name} value={name} />)
+              : null}
+          </datalist>
+          {bases.kind === 'loading' ? (
+            <p className={styles.muted}>
+              <span className={styles.spinner} />
+              Actualizando las ramas de origin…
+            </p>
+          ) : bases.kind === 'error' ? (
+            <p className={styles.fieldWarn}>
+              No se han podido listar las ramas ({bases.message}). Escribe la base a mano.
+            </p>
+          ) : !usesBase ? (
+            <p className={styles.muted}>La rama ya existe: se abre tal cual, sin usar la base.</p>
+          ) : !baseValid ? (
+            <p className={styles.fieldError}>Nombre de rama base no válido.</p>
+          ) : !baseKnown ? (
+            <p className={styles.fieldWarn}>
+              {effectiveBase} no está entre las ramas recientes; al crear la rama se comprueba que
+              exista (las remotas van con origin/).
+            </p>
+          ) : (
+            <p className={styles.muted}>
+              Rama de la que parte la nueva; vacía, {defaultBase}. Escribe para buscar.
+            </p>
+          )}
+        </div>
+      ) : null}
+
+      {target === 'app' ? (
+        <p className={styles.explain}>
+          Crea el worktree de la rama a partir de <code>{repoPath}</code> en la carpeta de
+          worktrees de la app de Herdr y le abre un space: Claude a la izquierda y, a la derecha,
+          la copia de ficheros locales y dependencias, <code>yarn install</code> y Metro.
+        </p>
+      ) : (
+        <p className={styles.explain}>
+          Abre una pestaña nueva en el workspace de Herdr TUI de <code>{repoPath}</code>, arranca
+          Claude y le pide <code>/herdr-task {taskUrl ?? '<tarea>'}</code>. Claude te preguntará
+          el nombre de la rama y lo que necesite en esa pestaña.
+        </p>
+      )}
+
+      {host.kind === 'checking' ? (
+        <p className={styles.muted}>
+          <span className={styles.spinner} />
+          Comprobando el conector local…
+        </p>
+      ) : null}
+
+      {host.kind === 'error' ? <div className={styles.error}>{host.message}</div> : null}
+
+      {host.kind === 'missing' || (target === 'app' && outdatedHost) ? (
+        <div className={styles.warn}>
+          {host.kind === 'missing' ? (
+            <>
+              <strong>Falta el conector local.</strong> La extensión no puede lanzar programas por
+              sí sola: instala el conector una vez desde la carpeta de OpoKanbanTools y recarga la
+              extensión.
+            </>
+          ) : (
+            <>
+              <strong>El conector local está desactualizado</strong> para la app de Herdr: vuelve
+              a instalarlo desde la carpeta de OpoKanbanTools.
+            </>
+          )}
+          <div className={styles.commandRow}>
+            <code className={styles.command}>{installCommand}</code>
+            <button type="button" className={styles.button} onClick={() => void copyCommand()}>
+              {copied ? 'Copiado' : 'Copiar'}
+            </button>
+          </div>
+          <span className={styles.muted}>
+            Para otro navegador añade <code>brave</code>, <code>edge</code>, <code>arc</code>…
+            al final.
+          </span>
+        </div>
+      ) : null}
+
+      {host.kind === 'ready' && target === 'tui' && !host.herdr ? (
+        <div className={styles.warn}>
+          El conector no encuentra el comando <code>herdr</code>. Vuelve a ejecutar el instalador
+          con Herdr instalado.
+        </div>
+      ) : null}
+
+      {host.kind === 'ready' && target === 'app' && !outdatedHost && !host.herdrApp ? (
+        <div className={styles.warn}>
+          El conector no encuentra la app de Herdr. Instálala (Herdr.app) y vuelve a ejecutar el
+          instalador.
+        </div>
+      ) : null}
+
+      {launch.kind === 'error' ? <div className={styles.error}>{launch.message}</div> : null}
+
+      {launch.kind === 'done-tui' ? (
+        <div className={styles.ok}>
+          Claude se está abriendo en Herdr (agente <code>{launch.result.agent}</code>, panel{' '}
+          <code>{launch.result.pane}</code>). Cambia a Herdr para seguir.
+        </div>
+      ) : null}
+
+      {launch.kind === 'done-app' ? (
+        <div className={styles.ok}>
+          {launch.result.reused ? (
+            <>
+              El worktree de <code>{launch.result.branch}</code> ya tenía un space en Herdr: se ha
+              mostrado.
+            </>
+          ) : (
+            <>
+              Space <code>{launch.result.branch}</code> abierto en Herdr ({howText(launch.result)})
+              con Claude y el setup en marcha. Cambia a Herdr para seguir.
+            </>
+          )}
+          <div className={styles.mono}>{launch.result.path}</div>
+        </div>
+      ) : null}
+
+      <div className={styles.footer}>
+        <button type="button" className={styles.button} onClick={onClose}>
+          {done ? 'Cerrar' : 'Cancelar'}
+        </button>
+        <button
+          type="button"
+          className={`${styles.button} ${styles.primary}`}
+          disabled={!canRun}
+          onClick={() => void run()}
+        >
+          {launch.kind === 'running'
+            ? 'Abriendo…'
+            : done
+              ? 'Abrir otra vez'
+              : target === 'app'
+                ? 'Crear worktree y abrir en Herdr'
+                : 'Abrir en Herdr TUI con Claude'}
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,74 @@
+/* OpoKanbanTools — Secciones plegables: fold H1/H2/H3/bold sections in a task. */
+
+[data-okt-fold-root] > [data-okt-fold] {
+  position: relative;
+  cursor: pointer;
+  user-select: text;
+  border-radius: 6px;
+  transition: background-color 0.12s ease;
+}
+
+[data-okt-fold-root] > [data-okt-fold]:hover {
+  background: var(--okt-chip, rgba(0, 0, 0, 0.05));
+}
+
+[data-okt-fold-root] > [data-okt-fold]:focus-visible {
+  outline: 2px solid var(--okt-accent, #6366f1);
+  outline-offset: 1px;
+}
+
+.okt-fold__toggle {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 8px 0 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  vertical-align: 0.2em;
+  transform: rotate(45deg);
+  opacity: 0.55;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+[data-okt-fold-root] > [data-okt-fold]:hover > .okt-fold__toggle {
+  opacity: 0.9;
+}
+
+[data-okt-fold-root] > [data-okt-fold='closed'] > .okt-fold__toggle {
+  transform: rotate(-45deg);
+  vertical-align: 0.1em;
+}
+
+/* How many blocks a folded heading hides. */
+[data-okt-fold-root] > [data-okt-fold='closed'][data-okt-fold-count]::after {
+  content: attr(data-okt-fold-count);
+  display: inline-block;
+  min-width: 18px;
+  height: 16px;
+  margin-left: 8px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--okt-chip, rgba(0, 0, 0, 0.07));
+  color: var(--okt-chip-text, inherit);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  vertical-align: 0.15em;
+  opacity: 0.8;
+}
+
+[data-okt-fold-root] > [data-okt-fold-hidden] {
+  display: none !important;
+}
+
+/* Folded sections made a long description fit: no 250 px cut, fade or button. */
+.taskDetails-descriptionWrapper--limited[data-okt-fold-fits] .taskDetails-description::after,
+.taskDetails-descriptionWrapper--limited[data-okt-fold-fits] .taskDetails-descriptionLimitedBox {
+  display: none;
+}
+
+.taskDetails-descriptionWrapper--limited[data-okt-fold-fits] {
+  border-bottom: 0;
+  margin-bottom: 15px;
+}

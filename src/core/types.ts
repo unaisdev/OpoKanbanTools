@@ -8,7 +8,9 @@ export type SettingsFieldType =
   | 'boolean'
   | 'select'
   /** Hex color; `options` are the preset swatches. Stored as `#rrggbb`. */
-  | 'color';
+  | 'color'
+  /** Multi-line text. */
+  | 'textarea';
 
 export type SettingsField = {
   key: string;
@@ -125,7 +127,7 @@ export const GLOBAL_SECRET_META: Record<
 > = {
   github: {
     label: 'GitHub token',
-    hint: 'Fine-grained PAT para CI Build (actions:read + actions:write). Con acceso al repo también habilita el check de updates en Options.',
+    hint: 'Fine-grained PAT para CI Build (actions:read + actions:write) y Estado de PR (pull requests:read). Con acceso al repo también habilita el check de updates en Options.',
     placeholder: 'github_pat_…',
     howTo: {
       title: 'Cómo crear el token de GitHub',
@@ -134,9 +136,10 @@ export const GLOBAL_SECRET_META: Record<
         'Pulsa Generate new token y dale un nombre (p. ej. OpoKanbanTools).',
         'En Repository access, elige el repo que usa CI Build.',
         'En Permissions → Repository → Actions: Read and write.',
+        'Para Estado de PR añade también Pull requests: Read (y Commit statuses: Read para ver los checks).',
         'Generate token, cópialo y pégalo aquí.',
       ],
-      scopes: ['actions:read', 'actions:write'],
+      scopes: ['actions:read', 'actions:write', 'pull_requests:read'],
       note: 'Usa un Fine-grained PAT (no el classic, si puedes evitarlo). El token solo se guarda en este navegador.',
     },
     createUrl: 'https://github.com/settings/personal-access-tokens',

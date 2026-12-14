@@ -1,0 +1,48 @@
+/* OpoKanbanTools — Tareas estancadas: days-in-column badge. */
+
+.okt-stale {
+  order: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.okt-stale svg {
+  width: 11px;
+  height: 11px;
+}
+
+.okt-stale[data-state='warn'] {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.okt-stale[data-state='alert'] {
+  background: rgba(225, 29, 72, 0.14);
+  color: var(--okt-danger, #be123c);
+}
+
+html[data-okt-theme-mode='dark'] .okt-stale[data-state='warn'] {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+
+html[data-okt-theme-mode='dark'] .okt-stale[data-state='alert'] {
+  background: rgba(244, 63, 94, 0.2);
+  color: #fda4af;
+}
+
+/* Alert cards get a subtle red frame so they stand out in a busy column. */
+.task[data-okt-stale='alert'] {
+  box-shadow:
+    0 0 0 1px rgba(225, 29, 72, 0.35),
+    var(--okt-shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.06));
+}

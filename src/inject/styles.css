@@ -280,3 +280,59 @@ html.okt-quiet-menu .menu-wrapper {
     opacity: 0.35;
   }
 }
+
+/* Shared badge row at the bottom of a card (stale age, PR status…). */
+.okt-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0 4px;
+  min-height: 18px;
+}
+
+.task:has(> .okt-board-timer) > .okt-card-badges {
+  padding-right: 26px;
+}
+
+/* Round buttons next to the open task's close (X) button (inject/taskHeader.ts). */
+/* Title wraps before the header buttons (width set by taskHeader.ts). */
+.taskDetails-main[data-okt-headbtns] .taskDetails-name {
+  padding-right: var(--okt-task-name-pad) !important;
+}
+
+.okt-task-headbtn {
+  position: absolute;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.45;
+  cursor: pointer;
+  outline: 0;
+  transition:
+    background-color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+html.okt-theme .okt-task-headbtn {
+  border-radius: 10px;
+  color: var(--okt-text, inherit);
+}
+
+.okt-task-headbtn:hover,
+.okt-task-headbtn:focus-visible {
+  background-color: rgba(0, 0, 0, 0.08);
+  opacity: 0.8;
+}
+
+html[data-okt-theme-mode='dark'] .okt-task-headbtn:hover,
+html[data-okt-theme-mode='dark'] .okt-task-headbtn:focus-visible {
+  background-color: rgba(255, 255, 255, 0.1);
+}
