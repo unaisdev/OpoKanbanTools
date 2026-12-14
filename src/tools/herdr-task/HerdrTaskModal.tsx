@@ -14,14 +14,20 @@ import styles from './HerdrTaskModal.module.css';
 
 export const DEFAULT_REPO = '~/Workspace/react-web-app';
 
-/** Where the task opens: the Herdr desktop app or the Herdr TUI. */
-export type HerdrTarget = 'app' | 'tui';
-export const DEFAULT_TARGET: HerdrTarget = 'app';
+/** Where the task opens. Another manager is a new value plus a host action. */
+export type OpenTarget = 'app' | 'tui' | 'orca';
+export const DEFAULT_TARGET: OpenTarget = 'app';
 
 type HostState =
   | { kind: 'checking' }
   | { kind: 'missing' }
-  | { kind: 'ready'; herdr: string | null; herdrApp: string | null; version: number }
+  | {
+      kind: 'ready';
+      herdr: string | null;
+      herdrApp: string | null;
+      orca: string | null;
+      version: number;
+    }
   | { kind: 'error'; message: string };
 
 type LaunchState =
@@ -29,6 +35,7 @@ type LaunchState =
   | { kind: 'running' }
   | { kind: 'done-tui'; result: HerdrLaunchResult }
   | { kind: 'done-app'; result: HerdrAppResult }
+  | { kind: 'done-orca'; result: HerdrAppResult }
   | { kind: 'error'; message: string };
 
 type SuggestState =
@@ -59,6 +66,8 @@ const FALLBACK_BASE = 'origin/main';
 
 /** Connector version with the base branch (`list-branches`, `base`). */
 const APP_HOST_VERSION = 4;
+/** Connector version that can open a worktree in Orca. */
+const ORCA_HOST_VERSION = 5;
 
 /** The branch already exists (worktree, local or remote): the base is not used. */
 function branchExists(info: BranchInfo): boolean {
@@ -68,9 +77,24 @@ function branchExists(info: BranchInfo): boolean {
 function describeBranch(
   info: BranchInfo,
   base: string,
+  target: OpenTarget,
 ): { text: string; tone: 'muted' | 'warn' | 'error' } {
   if (info.isMain) {
     return { text: 'La rama está en el checkout principal: cámbiala allí antes.', tone: 'error' };
+  }
+  if (target === 'orca') {
+    if (info.worktree) {
+      return {
+        text: `La rama ya está en ${info.path}. Si es un worktree de Orca se abre; si lo tiene otro gestor, hay que soltarla allí.`,
+        tone: 'warn',
+      };
+    }
+    if (info.local) return { text: 'La rama ya existe en local: Orca abre un worktree de ella.', tone: 'warn' };
+    if (info.remote) {
+      return { text: 'La rama existe en origin: Orca abre un worktree siguiéndola.', tone: 'warn' };
+    }
+    const unknown = info.remote === null ? ' (no se ha podido consultar origin)' : '';
+    return { text: `Rama nueva desde ${base}${unknown}. Orca crea el worktree.`, tone: 'muted' };
   }
   if (info.worktree) return { text: `Ya tiene worktree: se abre ${info.path}.`, tone: 'warn' };
   if (info.pathTaken) return { text: `${info.path} ya existe y no es su worktree.`, tone: 'error' };
@@ -100,7 +124,11 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
     typeof config.repoPath === 'string' && config.repoPath.trim()
       ? config.repoPath.trim()
       : DEFAULT_REPO;
-  const target: HerdrTarget = config.target === 'tui' ? 'tui' : DEFAULT_TARGET;
+  const target: OpenTarget =
+    config.target === 'tui' || config.target === 'orca' || config.target === 'app'
+      ? config.target
+      : DEFAULT_TARGET;
+  const needsBranch = target !== 'tui';
   const proposal = useMemo(() => proposeBranch(task), [task]);
 
   const [host, setHost] = useState<HostState>({ kind: 'checking' });
@@ -118,9 +146,11 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
   const taskUrl = task.taskId ? `https://kanbanflow.com/t/${task.taskId}` : null;
   const trimmedBranch = branch.trim();
   const branchValid = isValidBranch(trimmedBranch);
-  // Hosts installed before the app mode / English branch names.
-  const outdatedHost = host.kind === 'ready' && host.version < APP_HOST_VERSION;
-  const hostReady = host.kind === 'ready' && !(target === 'app' && outdatedHost);
+  const outdatedHost =
+    host.kind === 'ready' &&
+    ((target === 'app' && host.version < APP_HOST_VERSION) ||
+      (target === 'orca' && host.version < ORCA_HOST_VERSION));
+  const hostReady = host.kind === 'ready' && !outdatedHost;
   const defaultBase = bases.kind === 'ready' ? bases.bases.default : FALLBACK_BASE;
   const effectiveBase = base.trim() || defaultBase;
   const baseValid = isValidBase(effectiveBase);
@@ -138,6 +168,7 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
                 kind: 'ready',
                 herdr: res.herdr,
                 herdrApp: res.herdrApp ?? null,
+                orca: res.orca ?? null,
                 version: res.version,
               }
             : { kind: 'missing' },
@@ -155,7 +186,7 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
 
   // Bases for a new branch: origin's branches (fetched) and the local ones.
   useEffect(() => {
-    if (target !== 'app' || !hostReady) return;
+    if (!needsBranch || !hostReady) return;
     let cancelled = false;
     setBases({ kind: 'loading' });
     herdrApi
@@ -171,7 +202,7 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
     return () => {
       cancelled = true;
     };
-  }, [target, hostReady, repoPath]);
+  }, [needsBranch, hostReady, repoPath]);
 
   /** English description for the branch, written by Claude through the host. */
   async function generateBranch() {
@@ -189,7 +220,7 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
 
   // What creating the worktree of this branch would do (debounced).
   useEffect(() => {
-    if (target !== 'app' || !hostReady || !branchValid) {
+    if (!needsBranch || !hostReady || !branchValid) {
       setInfo({ kind: 'idle' });
       return;
     }
@@ -211,10 +242,11 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [target, hostReady, branchValid, repoPath, trimmedBranch]);
+  }, [needsBranch, hostReady, branchValid, repoPath, trimmedBranch]);
 
   const branchBlocked =
-    info.kind === 'ready' && (info.info.isMain || info.info.pathTaken);
+    info.kind === 'ready' &&
+    (info.info.isMain || (target === 'app' && info.info.pathTaken));
   // The base only matters for a new branch.
   const usesBase = !(info.kind === 'ready' && branchExists(info.info));
   const baseBlocked = usesBase && !baseValid;
@@ -222,14 +254,22 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
     !!task.taskId &&
     hostReady &&
     launch.kind !== 'running' &&
-    (target === 'tui' ||
+    (!needsBranch ||
       (branchValid && !branchBlocked && !baseBlocked && suggest.kind !== 'loading'));
 
   async function run() {
     if (!task.taskId || !canRun) return;
     setLaunch({ kind: 'running' });
     try {
-      if (target === 'app') {
+      if (target === 'orca') {
+        const result = await herdrApi.launchOrca(
+          task.taskId,
+          repoPath,
+          trimmedBranch,
+          effectiveBase,
+        );
+        setLaunch({ kind: 'done-orca', result });
+      } else if (target === 'app') {
         const result = await herdrApi.launchApp(
           task.taskId,
           repoPath,
@@ -256,8 +296,10 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
     }
   }
 
-  const done = launch.kind === 'done-app' || launch.kind === 'done-tui';
-  const branchStatus = info.kind === 'ready' ? describeBranch(info.info, effectiveBase) : null;
+  const done =
+    launch.kind === 'done-app' || launch.kind === 'done-tui' || launch.kind === 'done-orca';
+  const branchStatus =
+    info.kind === 'ready' ? describeBranch(info.info, effectiveBase, target) : null;
   const busy = launch.kind === 'running';
 
   return (
@@ -277,7 +319,7 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
         )}
       </div>
 
-      {target === 'app' ? (
+      {needsBranch ? (
         <div className={styles.section}>
           <label className={styles.sectionTitle} htmlFor="okt-herdr-branch">
             Rama
@@ -354,7 +396,7 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
         </div>
       ) : null}
 
-      {target === 'app' ? (
+      {needsBranch ? (
         <div className={styles.section}>
           <label className={styles.sectionTitle} htmlFor="okt-herdr-base">
             Base
@@ -410,6 +452,12 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
           worktrees de la app de Herdr y le abre un space: Claude a la izquierda y, a la derecha,
           la copia de ficheros locales y dependencias, <code>yarn install</code> y Metro.
         </p>
+      ) : target === 'orca' ? (
+        <p className={styles.explain}>
+          Abre en Orca el worktree de la rama a partir de <code>{repoPath}</code>. Si Orca ya lo
+          tiene, lo muestra; si no, lo crea. El setup lo arranca Orca, no el script de Metro de
+          Herdr.
+        </p>
       ) : (
         <p className={styles.explain}>
           Abre una pestaña nueva en el workspace de Herdr TUI de <code>{repoPath}</code>, arranca
@@ -427,18 +475,19 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
 
       {host.kind === 'error' ? <div className={styles.error}>{host.message}</div> : null}
 
-      {host.kind === 'missing' || (target === 'app' && outdatedHost) ? (
+      {host.kind === 'missing' || outdatedHost ? (
         <div className={styles.warn}>
           {host.kind === 'missing' ? (
             <>
               <strong>Falta el conector local.</strong> La extensión no puede lanzar programas por
-              sí sola: instala el conector una vez desde la carpeta de OpoKanbanTools y recarga la
-              extensión.
+              sí sola: instala el conector una vez desde la carpeta de OpoKanbanTools, cierra el
+              navegador por completo y vuelve a abrirlo.
             </>
           ) : (
             <>
-              <strong>El conector local está desactualizado</strong> para la app de Herdr: vuelve
-              a instalarlo desde la carpeta de OpoKanbanTools.
+              <strong>El conector local está desactualizado</strong>
+              {target === 'orca' ? ' para Orca' : ' para la app de Herdr'}: vuelve a instalarlo
+              desde la carpeta de OpoKanbanTools.
             </>
           )}
           <div className={styles.commandRow}>
@@ -468,6 +517,13 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
         </div>
       ) : null}
 
+      {host.kind === 'ready' && target === 'orca' && !outdatedHost && !host.orca ? (
+        <div className={styles.warn}>
+          El conector no encuentra el comando <code>orca</code>. Instala Orca y vuelve a ejecutar
+          el instalador.
+        </div>
+      ) : null}
+
       {launch.kind === 'error' ? <div className={styles.error}>{launch.message}</div> : null}
 
       {launch.kind === 'done-tui' ? (
@@ -494,6 +550,22 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
         </div>
       ) : null}
 
+      {launch.kind === 'done-orca' ? (
+        <div className={styles.ok}>
+          {launch.result.reused ? (
+            <>
+              El worktree de <code>{launch.result.branch}</code> ya estaba en Orca: se ha mostrado.
+            </>
+          ) : (
+            <>
+              Worktree <code>{launch.result.branch}</code> abierto en Orca (
+              {howText(launch.result)}). Cambia a Orca para seguir.
+            </>
+          )}
+          <div className={styles.mono}>{launch.result.path}</div>
+        </div>
+      ) : null}
+
       <div className={styles.footer}>
         <button type="button" className={styles.button} onClick={onClose}>
           {done ? 'Cerrar' : 'Cancelar'}
@@ -510,7 +582,9 @@ export function HerdrTaskModal({ task, config, onClose }: ToolModalProps) {
               ? 'Abrir otra vez'
               : target === 'app'
                 ? 'Crear worktree y abrir en Herdr'
-                : 'Abrir en Herdr TUI con Claude'}
+                : target === 'orca'
+                  ? 'Crear worktree y abrir en Orca'
+                  : 'Abrir en Herdr TUI con Claude'}
         </button>
       </div>
     </div>

@@ -10,6 +10,17 @@ import { getAllTools, getDefaultToolConfig } from './registry';
 
 const LOCAL_KEY = 'okt.storage';
 
+/** Previous id of Abrir, when it only opened Herdr. */
+const LEGACY_ABRIR_TOOL_ID = 'herdr-task';
+const ABRIR_TOOL_ID = 'abrir';
+
+function migrateAbrirTool(data: StorageSchema): StorageSchema {
+  const legacy = data.tools[LEGACY_ABRIR_TOOL_ID];
+  if (!legacy || data.tools[ABRIR_TOOL_ID]) return data;
+  const { [LEGACY_ABRIR_TOOL_ID]: _dropped, ...rest } = data.tools;
+  return { ...data, tools: { ...rest, [ABRIR_TOOL_ID]: legacy } };
+}
+
 function emptySchema(): StorageSchema {
   return {
     version: STORAGE_VERSION,
@@ -43,7 +54,7 @@ function ensureToolDefaults(data: StorageSchema): StorageSchema {
 export async function readStorage(): Promise<StorageSchema> {
   const result = await browser.storage.local.get(LOCAL_KEY);
   const raw = result[LOCAL_KEY] as StorageSchema | undefined;
-  return ensureToolDefaults(raw ?? emptySchema());
+  return ensureToolDefaults(migrateAbrirTool(raw ?? emptySchema()));
 }
 
 export async function writeStorage(data: StorageSchema): Promise<void> {

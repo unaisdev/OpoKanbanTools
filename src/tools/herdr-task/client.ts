@@ -33,4 +33,7 @@ export const herdrApi = {
   /** Herdr app: worktree of `branch` (new ones from `base`) + space with Claude and setup/Metro. */
   launchApp: (taskId: string, repoPath: string, branch: string, base: string) =>
     call<HerdrAppResult>('appTask', { taskId, repoPath, branch, base }),
+  /** Orca: activate the worktree of `branch`, or create it from `base`. */
+  launchOrca: (taskId: string, repoPath: string, branch: string, base: string) =>
+    call<HerdrAppResult>('orcaTask', { taskId, repoPath, branch, base }),
 };

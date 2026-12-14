@@ -2,7 +2,7 @@
 
 Chrome extension (Manifest V3) that adds custom **action bubbles** next to an open KanbanFlow task, backed by a plugin architecture and an options page for credentials and tool toggles.
 
-Ships the plugin architecture, admin panel, **CI Build** (GitHub Actions from a KanbanFlow task), **Sentry Actions** (resolve / assign / comment from the task rail), **Board Timer** (start / stop the task timer straight from the board cards), and **Tema moderno** (a modern light / dark theme for KanbanFlow).
+Ships the plugin architecture, admin panel, **CI Build** (GitHub Actions from a KanbanFlow task), **Sentry Actions** (resolve / assign / comment from the task rail), **Board Timer** (start / stop the task timer straight from the board cards), **Tema moderno** (a modern light / dark theme for KanbanFlow), and **Abrir** (open the task's branch in Herdr or Orca).
 
 ## Stack
 
@@ -199,18 +199,19 @@ Shared infrastructure in `src/inject/`:
 - `domWatcher.ts`: one `MutationObserver` for every board tool (`watchElements(selector, cb)`, batched per animation frame, ignores OpoKanbanTools' own `data-okt` nodes), plus the shared card badge row and style helpers
 - `boardData.ts`: parses the `kf_board.bootstrap({...})` data KanbanFlow embeds in the board page (columns, users, custom fields, `columnAddTimestamp` per task). It is a snapshot from page load: tools prefer the live DOM and only use it as a complement
 
-## Abrir en Herdr (`herdr-task`)
+## Abrir (`abrir`)
 
-Side-rail button in the opened task (disabled by default) that opens the task on **this machine** in [Herdr](https://herdr.dev). Option **Abrir en** picks where:
+Side-rail button in the opened task (disabled by default) that opens the task on **this machine**. Option **Abrir en** picks the manager. Another manager later is a new option in that select and a host action next to `app-task` / `orca-task`. A saved `herdr-task` toggle is copied to `abrir` the first time settings load.
 
 - **App de Herdr** (default, the desktop app on herdr-core): the dialog proposes the branch, editable: a branch linked in the task, or `type/scope-` from the `tp:` / `pr:` labels plus a slug of the title; the *Generar en inglés* button replaces the description with an English kebab-case one written by `claude -p` through the host (Haiku, no tools, no MCP servers; the output is validated as a slug). It says whether the branch is new, already local/remote or already has a worktree. The *Base* field (suggestions from `origin`'s branches, fetched when the dialog opens, and the local ones; empty means `origin/main`) picks where a new branch starts. On confirm the host creates the git worktree in the app's worktree folder (`worktrees.directory` in `~/.config/herdr-app/settings.json`, default `~/.herdr/worktrees/<repo>/<branch with / → ->`, same as the app's own *New worktree*): a new branch starts from the base without upstream, an existing local or `origin` branch is checked out. Then it opens a space for it in the app (`herdr-app do space.new`, opening Herdr if it is closed) with Claude and, on the right, a `setup · metro` pane running `setup-worktree.sh`: copies what `.worktreeinclude` lists, clones `.yarn/cache` and `node_modules` from the main checkout (APFS copy-on-write), `yarn install`, and `yarn app:metro` if port 8081 is free. If the worktree already has a space, it is shown instead.
 - **Herdr TUI**: opens a new tab in the TUI workspace of the main checkout, starts Claude and submits `/herdr-task https://kanbanflow.com/t/<id>`; the skill asks the branch name and does the rest there.
+- **Orca**: the same branch and base dialog. If Orca already has a worktree of that branch, it is shown (`orca worktree activate`). Otherwise Orca creates it (`orca worktree create --branch --activate --no-parent --setup run`): an existing local or `origin` branch is checked out, a new one starts from the base. Herdr's worktree folder and `setup-worktree.sh` are not used. A branch checked out in the main checkout, or in a worktree Orca does not own, is refused.
 
 A browser extension cannot start local programs, so it goes through a small **native messaging host** (`native-host/okt_herdr_host.py`):
 
 1. Copy the extension ID from `chrome://extensions` (the dialog shows the exact command).
-2. From the OpoKanbanTools folder run `./native-host/install.sh <extension-id>` (add `brave`, `edge`, `arc`, `chrome-beta` or `chromium` for another browser). It copies the host and `setup-worktree.sh` to `~/.local/share/opokanbantools/` with absolute `python3` / `herdr` / `herdr-app` paths and registers `com.opokanbantools.herdr` for that extension ID only. Re-run it after updating the extension if the dialog says the connector is outdated.
-3. Reload the extension.
+2. From the OpoKanbanTools folder run `./native-host/install.sh <extension-id>` (add `brave`, `edge`, `arc`, `dia`, `chrome-beta` or `chromium` for another browser). It copies the host and `setup-worktree.sh` to `~/.local/share/opokanbantools/` with absolute `python3` / `herdr` / `herdr-app` / `orca` paths and registers `com.opokanbantools.herdr` for that extension ID only. Re-run it after updating the extension if the dialog says the connector is outdated (Orca needs host version 5).
+3. Quit the browser completely and open it again. Reloading the extension is not enough: the browser only reads native hosts at startup.
 
 Option **Checkout principal del repo** (default `~/Workspace/react-web-app`) is the repo the worktrees come from (TUI: where Claude opens). The host only accepts an alphanumeric task ID, a branch name that passes `git check-ref-format` and a path to a git checkout; commands run without a shell (the setup pane quotes its arguments). TUI mode needs the Herdr server running and the `herdr-task` skill installed for Claude.
 
