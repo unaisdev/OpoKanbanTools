@@ -204,3 +204,218 @@ html.okt-theme[data-okt-palette='contrast'] :focus-visible {
   outline: 3px solid var(--okt-accent);
   outline-offset: 2px;
 }
+
+/* ── Trello-like: saturated blue board, grey lists, white flat cards ───── */
+
+html.okt-theme[data-okt-palette='trello'][data-okt-theme-mode='light'] {
+  --okt-bg: #0079bf;
+  --okt-on-board: #ffffff;
+  --okt-surface: #ffffff;
+  --okt-surface-2: #f1f2f4;
+  --okt-card: #ffffff;
+  --okt-panel: #f7f8f9;
+  --okt-text: #172b4d;
+  --okt-text-2: #44546f;
+  --okt-text-3: #5e6c84;
+  --okt-line: #dcdfe4;
+  --okt-hairline: rgba(9, 30, 66, 0.1);
+  --okt-chip: rgba(9, 30, 66, 0.06);
+  --okt-chip-text: #44546f;
+  --okt-danger: #c9372c;
+  --okt-timer-bg: #172b4d;
+  --okt-header-bg: #026aa7;
+  --okt-tint: 0%;
+  --okt-shadow-sm: 0 1px 1px rgba(9, 30, 66, 0.25), 0 0 1px rgba(9, 30, 66, 0.31);
+  --okt-shadow-md: 0 4px 8px -2px rgba(9, 30, 66, 0.25), 0 0 1px rgba(9, 30, 66, 0.31);
+  --okt-shadow-lg: 0 12px 24px -6px rgba(9, 30, 66, 0.35), 0 0 1px rgba(9, 30, 66, 0.31);
+}
+
+html.okt-theme[data-okt-palette='trello'][data-okt-theme-mode='dark'] {
+  --okt-bg: #0b3a5d;
+  --okt-on-board: #e6edf5;
+  --okt-surface: #22272b;
+  --okt-surface-2: #101204;
+  --okt-card: #22272b;
+  --okt-panel: #1d2125;
+  --okt-text: #b6c2cf;
+  --okt-text-2: #9fadbc;
+  --okt-text-3: #8c9bab;
+  --okt-line: #38414a;
+  --okt-hairline: rgba(255, 255, 255, 0.08);
+  --okt-chip: rgba(255, 255, 255, 0.08);
+  --okt-chip-text: #b6c2cf;
+  --okt-danger: #f87168;
+  --okt-timer-bg: #2c333a;
+  --okt-header-bg: #1d2125;
+  --okt-tint: 6%;
+}
+
+/* Lists are flat grey panels without a frame, cards have no border. */
+html.okt-theme[data-okt-palette='trello'][data-okt-columns='cards'][data-okt-theme-mode='light'] {
+  --okt-column-bg: #f1f2f4;
+  --okt-column-line: transparent;
+}
+
+html.okt-theme[data-okt-palette='trello'][data-okt-columns='cards'][data-okt-theme-mode='dark'] {
+  --okt-column-bg: #101204;
+  --okt-column-line: transparent;
+}
+
+html.okt-theme[data-okt-palette='trello']:not([data-okt-stripe='top']) .task {
+  border-top-color: transparent;
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+}
+
+html.okt-theme[data-okt-palette='trello'] .boardHeader-boardName {
+  color: var(--okt-on-board);
+}
+
+/* ── Catppuccin: soft pastels (Latte light, Mocha dark; catppuccin.com) ── */
+
+html.okt-theme[data-okt-palette='catppuccin'][data-okt-theme-mode='light'] {
+  --okt-bg: #dce0e8;
+  --okt-surface: #eff1f5;
+  --okt-surface-2: #e6e9ef;
+  --okt-card: #f8f9fb;
+  --okt-panel: #eff1f5;
+  --okt-text: #4c4f69;
+  --okt-text-2: #5c5f77;
+  --okt-text-3: #5f6278;
+  --okt-line: #ccd0da;
+  --okt-hairline: rgba(76, 79, 105, 0.1);
+  --okt-chip: rgba(114, 135, 253, 0.12);
+  --okt-chip-text: #4c4f69;
+  --okt-danger: #d20f39;
+  --okt-timer-bg: #4c4f69;
+  --okt-tint: 10%;
+}
+
+html.okt-theme[data-okt-palette='catppuccin'][data-okt-theme-mode='dark'] {
+  --okt-bg: #11111b;
+  --okt-surface: #1e1e2e;
+  --okt-surface-2: #181825;
+  --okt-card: #2a2b3d;
+  --okt-panel: #181825;
+  --okt-text: #cdd6f4;
+  --okt-text-2: #bac2de;
+  --okt-text-3: #a6adc8;
+  --okt-line: #45475a;
+  --okt-hairline: rgba(205, 214, 244, 0.08);
+  --okt-chip: rgba(180, 190, 254, 0.12);
+  --okt-chip-text: #bac2de;
+  --okt-danger: #f38ba8;
+  --okt-timer-bg: #313244;
+  --okt-tint: 10%;
+}
+
+/* ── Dracula: night purples (dark), Alucard (light; draculatheme.com) ──── */
+
+html.okt-theme[data-okt-palette='dracula'][data-okt-theme-mode='light'] {
+  --okt-bg: #ece9df;
+  --okt-surface: #fffbeb;
+  --okt-surface-2: #f7f3e3;
+  --okt-card: #fffdf5;
+  --okt-panel: #fbf7e8;
+  --okt-text: #1f1f1f;
+  --okt-text-2: #3c3a33;
+  --okt-text-3: #6c664b;
+  --okt-line: #e3dfd0;
+  --okt-hairline: rgba(31, 31, 31, 0.1);
+  --okt-chip: rgba(100, 74, 201, 0.1);
+  --okt-chip-text: #4b3a99;
+  --okt-danger: #cb3a2a;
+  --okt-timer-bg: #1f1f1f;
+}
+
+html.okt-theme[data-okt-palette='dracula'][data-okt-theme-mode='dark'] {
+  --okt-bg: #191a21;
+  --okt-surface: #282a36;
+  --okt-surface-2: #21222c;
+  --okt-card: #343746;
+  --okt-panel: #21222c;
+  --okt-text: #f8f8f2;
+  --okt-text-2: #e2e2dc;
+  --okt-text-3: #a7b0d6;
+  --okt-line: #44475a;
+  --okt-hairline: rgba(248, 248, 242, 0.08);
+  --okt-chip: rgba(189, 147, 249, 0.16);
+  --okt-chip-text: #e9dcfd;
+  --okt-danger: #ff5555;
+  --okt-timer-bg: #44475a;
+  --okt-tint: 10%;
+}
+
+/* ── Gruvbox: warm retro (github.com/morhetz/gruvbox) ──────────────────── */
+
+html.okt-theme[data-okt-palette='gruvbox'][data-okt-theme-mode='light'] {
+  --okt-bg: #ebdbb2;
+  --okt-surface: #fbf1c7;
+  --okt-surface-2: #f2e5bc;
+  --okt-card: #f9f5d7;
+  --okt-panel: #f2e5bc;
+  --okt-text: #3c3836;
+  --okt-text-2: #504945;
+  --okt-text-3: #665c54;
+  --okt-line: #d5c4a1;
+  --okt-hairline: rgba(60, 56, 54, 0.12);
+  --okt-chip: rgba(124, 111, 100, 0.13);
+  --okt-chip-text: #504945;
+  --okt-danger: #9d0006;
+  --okt-timer-bg: #3c3836;
+}
+
+html.okt-theme[data-okt-palette='gruvbox'][data-okt-theme-mode='dark'] {
+  --okt-bg: #1d2021;
+  --okt-surface: #282828;
+  --okt-surface-2: #242424;
+  --okt-card: #3c3836;
+  --okt-panel: #282828;
+  --okt-text: #ebdbb2;
+  --okt-text-2: #d5c4a1;
+  --okt-text-3: #bdae93;
+  --okt-line: #504945;
+  --okt-hairline: rgba(235, 219, 178, 0.08);
+  --okt-chip: rgba(235, 219, 178, 0.09);
+  --okt-chip-text: #d5c4a1;
+  --okt-danger: #fb4934;
+  --okt-timer-bg: #3c3836;
+  --okt-tint: 10%;
+}
+
+/* ── Bosque: soft greens ───────────────────────────────────────────────── */
+
+html.okt-theme[data-okt-palette='forest'][data-okt-theme-mode='light'] {
+  --okt-bg: #e1eae0;
+  --okt-surface: #f6f9f4;
+  --okt-surface-2: #edf3eb;
+  --okt-card: #fcfdfb;
+  --okt-panel: #f1f6ef;
+  --okt-text: #1d2b22;
+  --okt-text-2: #34473a;
+  --okt-text-3: #56695b;
+  --okt-line: #d3dfd2;
+  --okt-hairline: rgba(29, 43, 34, 0.09);
+  --okt-chip: rgba(52, 71, 58, 0.09);
+  --okt-chip-text: #34473a;
+  --okt-danger: #b4372e;
+  --okt-timer-bg: #1d2b22;
+}
+
+html.okt-theme[data-okt-palette='forest'][data-okt-theme-mode='dark'] {
+  --okt-bg: #0f1a14;
+  --okt-surface: #16241c;
+  --okt-surface-2: #132019;
+  --okt-card: #1d2e24;
+  --okt-panel: #132019;
+  --okt-text: #e1ede4;
+  --okt-text-2: #c4d6c9;
+  --okt-text-3: #8fa898;
+  --okt-line: #2a3f32;
+  --okt-hairline: rgba(225, 237, 228, 0.07);
+  --okt-chip: rgba(225, 237, 228, 0.08);
+  --okt-chip-text: #c4d6c9;
+  --okt-danger: #ef7a6b;
+  --okt-timer-bg: #22362a;
+  --okt-tint: 9%;
+}

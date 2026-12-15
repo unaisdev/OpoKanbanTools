@@ -66,7 +66,7 @@ body { font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; overflow
 .board-background { position: absolute; inset: 0; z-index: 0; }
 #header { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; height: 30px; padding: 0 12px; background: #2c3e50; color: #fff; font-weight: 600; font-size: 12px; }
 #header .menuLinks-item { opacity: .8; font-weight: 500; }
-.boardHeader { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; }
+.boardHeader { color: var(--board-boardHeaderColor); position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; }
 .boardHeader-boardName { font-size: 15px; font-weight: 700; }
 .boardHeader-shortcutIcons { margin-left: auto; display: flex; gap: 6px; opacity: .6; }
 .boardHeader-shortcutIcons span { width: 16px; height: 16px; border-radius: 4px; background: currentColor; opacity: .35; }
@@ -75,7 +75,8 @@ body { font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; overflow
 .board-swimlane-topHeader, .board-swimlane-header { width: 26px; padding: 0; }
 .board-swimlane-header-inner { writing-mode: vertical-rl; transform: rotate(180deg); padding: 8px 4px; }
 .board-swimlane-name { margin: 0; font-size: 12px; }
-th.columnHeader { padding: 8px 10px; text-align: left; }
+th.columnHeader { padding: 8px 10px; text-align: left; background: var(--board-headerCellBgColor); color: var(--board-headerNameColor); }
+.board-table { background: var(--board-tableBgColor); }
 .columnHeader-name { margin: 0; font-size: 14px; }
 td.board-taskListCell { vertical-align: top; padding: 2px 0 6px; }
 .task { display: block; }

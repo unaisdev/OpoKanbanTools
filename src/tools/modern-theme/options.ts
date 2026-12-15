@@ -20,6 +20,11 @@ export const THEME_PALETTES = [
   { value: 'nord', label: 'Nord — azules fríos' },
   { value: 'solarized', label: 'Solarized' },
   { value: 'contrast', label: 'Alto contraste — accesibilidad' },
+  { value: 'trello', label: 'Trello — tablero azul, listas grises y tarjetas blancas' },
+  { value: 'catppuccin', label: 'Catppuccin — pasteles suaves' },
+  { value: 'dracula', label: 'Dracula — morados nocturnos (claro: Alucard)' },
+  { value: 'gruvbox', label: 'Gruvbox — retro cálido' },
+  { value: 'forest', label: 'Bosque — verdes suaves' },
   { value: 'custom', label: 'Personalizado (colores de «Estilo personalizado»)' },
 ] as const;
 
