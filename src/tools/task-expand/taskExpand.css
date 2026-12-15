@@ -23,6 +23,11 @@ html[data-okt-task-wide][data-okt-task-size='max'] {
   --okt-task-w: 100vw;
 }
 
+/* Width typed in Options (px or vw), set inline on <html> by taskExpand.ts. */
+html[data-okt-task-wide][data-okt-task-size='custom'] {
+  --okt-task-w: var(--okt-task-custom-w, 1240px);
+}
+
 html[data-okt-task-wide] .taskDetails-wrapper {
   --okt-task-dw: max(
     600px,
