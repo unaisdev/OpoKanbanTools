@@ -12,7 +12,7 @@ registerTool({
   id: TOOL_ID,
   name: 'Tarjeta ampliada',
   description:
-    'Botón junto a la X de una tarea abierta para ampliarla: más ancha y con la descripción completa, sin el corte de «ver más». Se recuerda para las siguientes tareas.',
+    'Botones junto a la X de una tarea abierta para ampliarla (más ancha y con la descripción completa, sin el corte de «ver más») o ponerla a pantalla completa (también con Alt+Mayús+F). Se recuerda para las siguientes tareas.',
   icon: expandIcon,
   defaultEnabled: false,
   settingsFields: [
@@ -46,9 +46,18 @@ registerTool({
       defaultValue: true,
     },
     {
+      key: 'fullscreen',
+      label: 'Pantalla completa',
+      description:
+        'Otro botón (y Alt+Mayús+F) que pone la tarea a toda la ventana, dejando solo la franja de los botones laterales; con el panel del temporizador abierto, también su hueco. La descripción se muestra entera.',
+      type: 'boolean',
+      defaultValue: true,
+    },
+    {
       key: 'remember',
       label: 'Recordar',
-      description: 'Las siguientes tareas se abren ya ampliadas si la última lo estaba.',
+      description:
+        'Las siguientes tareas se abren ya ampliadas (o a pantalla completa) si la última lo estaba.',
       type: 'boolean',
       defaultValue: true,
     },
@@ -61,5 +70,6 @@ registerTool({
       customWidth: parseTaskWidth(config.customWidth),
       fullDescription: config.fullDescription !== false,
       remember: config.remember !== false,
+      fullscreen: config.fullscreen !== false,
     }),
 });
