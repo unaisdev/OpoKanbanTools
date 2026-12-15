@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { accentStrong, normalizeHex } from '@/src/core/color';
 import type { SettingsField, ToolDefinition, ToolRuntimeState } from '@/src/core/types';
 import { Toggle } from './Toggle';
@@ -150,8 +150,39 @@ function FieldControl({
   field: SettingsField;
   value: unknown;
   disabled?: boolean;
-  onChange: (next: string | boolean) => void;
+  onChange: (next: string | boolean | string[]) => void;
 }) {
+  if (field.type === 'checklist') {
+    const fallback = Array.isArray(field.defaultValue) ? field.defaultValue : [];
+    const selected = new Set(Array.isArray(value) ? (value as string[]) : fallback);
+    return (
+      <fieldset className={`${styles.field} ${styles.checklist}`}>
+        <legend className={styles.fieldLabel}>{field.label}</legend>
+        {field.description ? (
+          <span className={styles.fieldHint}>{field.description}</span>
+        ) : null}
+        <div className={styles.checklistItems}>
+          {(field.options ?? []).map((opt) => (
+            <label key={opt.value} className={styles.checklistItem}>
+              <input
+                type="checkbox"
+                checked={selected.has(opt.value)}
+                disabled={disabled}
+                onChange={(e) => {
+                  const next = new Set(selected);
+                  if (e.target.checked) next.add(opt.value);
+                  else next.delete(opt.value);
+                  onChange((field.options ?? []).map((o) => o.value).filter((v) => next.has(v)));
+                }}
+              />
+              <span>{opt.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    );
+  }
+
   if (field.type === 'boolean') {
     return (
       <Toggle
@@ -255,6 +286,10 @@ function configSummary(
       const lines = String(raw ?? '').split('\n').filter((l) => l.trim()).length;
       return `${field.label}: ${lines ? `${lines} líneas` : '—'}`;
     }
+    if (field.type === 'checklist') {
+      const list = Array.isArray(raw) ? (raw as string[]) : [];
+      return `${field.label}: ${list.length ? list.length : '—'}`;
+    }
     if (field.type === 'select') {
       const opt = field.options?.find((o) => o.value === String(raw ?? ''));
       return `${field.label}: ${opt?.label ?? String(raw ?? '—')}`;
@@ -335,17 +370,31 @@ export function ToolCard({
 
           {configOpen ? (
             <div className={styles.fields} id={panelId}>
-              {tool.settingsFields.map((field) => (
-                <FieldControl
-                  key={field.key}
-                  field={field}
-                  value={state.config[field.key]}
-                  disabled={busy || !state.enabled}
-                  onChange={(next) =>
-                    onConfigChange({ ...state.config, [field.key]: next })
-                  }
-                />
-              ))}
+              {tool.settingsFields.map((field, i) => {
+                const prev = tool.settingsFields[i - 1];
+                const heading =
+                  field.section && field.section !== prev?.section ? field.section : null;
+                return (
+                  <Fragment key={field.key}>
+                    {heading ? <h4 className={styles.sectionHeading}>{heading}</h4> : null}
+                    <FieldControl
+                      field={field}
+                      value={state.config[field.key]}
+                      disabled={busy || !state.enabled}
+                      onChange={(next) =>
+                        onConfigChange({ ...state.config, [field.key]: next })
+                      }
+                    />
+                  </Fragment>
+                );
+              })}
+              {tool.renderSettingsExtra
+                ? tool.renderSettingsExtra({
+                    config: state.config,
+                    disabled: Boolean(busy) || !state.enabled,
+                    onConfigChange: (patch) => onConfigChange({ ...state.config, ...patch }),
+                  })
+                : null}
               {!state.enabled ? (
                 <p className={styles.configDisabledNote}>
                   Enable the tool to edit these options.

@@ -50,9 +50,10 @@ html[data-okt-theme-mode='dark'] .okt-focus-toggle[aria-pressed='true'] {
 /*
  * `data-okt-focus-paused` on <html>: another tool (Relaciones entre tareas)
  * is highlighting cards and needs them all visible. Focus mode stays on and
- * comes back when the attribute goes away.
+ * comes back when the attribute goes away. Same while the modern theme's
+ * presentation mode (`data-okt-present`) shows the whole board.
  */
-html[data-okt-focus='dim']:not([data-okt-focus-paused]) .task[data-taskid]:not([data-okt-mine]) {
+html[data-okt-focus='dim']:not([data-okt-focus-paused], [data-okt-present]) .task[data-taskid]:not([data-okt-mine]) {
   opacity: 0.32;
   filter: saturate(0.4);
   transition:
@@ -60,22 +61,22 @@ html[data-okt-focus='dim']:not([data-okt-focus-paused]) .task[data-taskid]:not([
     filter 0.15s ease;
 }
 
-html[data-okt-focus='dim']:not([data-okt-focus-paused]) .task[data-taskid]:not([data-okt-mine]):hover {
+html[data-okt-focus='dim']:not([data-okt-focus-paused], [data-okt-present]) .task[data-taskid]:not([data-okt-mine]):hover {
   opacity: 0.85;
   filter: none;
 }
 
-html[data-okt-focus='hide']:not([data-okt-focus-paused]) .task[data-taskid]:not([data-okt-mine]) {
+html[data-okt-focus='hide']:not([data-okt-focus-paused], [data-okt-present]) .task[data-taskid]:not([data-okt-mine]) {
   display: none !important;
 }
 
 /* Hidden mode: drop date groups (Done) left without visible cards. */
-html[data-okt-focus='hide']:not([data-okt-focus-paused]) .task-group:not(:has(.task[data-okt-mine])) {
+html[data-okt-focus='hide']:not([data-okt-focus-paused], [data-okt-present]) .task-group:not(:has(.task[data-okt-mine])) {
   display: none;
 }
 
 /* Paused while another tool highlights cards: the toggle shows it. */
-html[data-okt-focus-paused] .okt-focus-toggle[aria-pressed='true'] {
+html:is([data-okt-focus-paused], [data-okt-present]) .okt-focus-toggle[aria-pressed='true'] {
   opacity: 0.55;
   box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.4);
 }

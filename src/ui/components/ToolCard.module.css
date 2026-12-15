@@ -305,3 +305,50 @@
 :global(html.okt-popup) .root {
   padding: 12px;
 }
+
+/* Heading between groups of fields (`section` in the field definition). */
+.sectionHeading {
+  margin: 10px 0 -2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--okt-line);
+  font-family: var(--okt-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--okt-ink-muted);
+}
+
+.sectionHeading:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.checklist {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.checklist > legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+
+.checklistItems {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px 14px;
+}
+
+.checklistItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--okt-sans);
+  font-size: 13px;
+  color: var(--okt-ink);
+  cursor: pointer;
+}
