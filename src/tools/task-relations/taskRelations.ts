@@ -1,4 +1,4 @@
-import { getCardColumnIndex, getColumnNames } from '@/src/inject/boardData';
+import { getBoardData, getCardColumnIndex, getColumnNames } from '@/src/inject/boardData';
 import {
   cardBadgeRow,
   mountStyle,
@@ -8,7 +8,17 @@ import {
   watchElements,
 } from '@/src/inject/domWatcher';
 import { scrapeTaskContext } from '@/src/inject/taskParser';
-import { RelationStore, type Relation, type RelationKind } from './relations';
+import { cleanBoardView, decorateBoardView } from './boardView';
+import { RelationStore, type Relation } from './relations';
+import {
+  CHECK_ICON,
+  KIND_LABEL,
+  KIND_ORDER,
+  LINK_ICON,
+  WAIT_ICON,
+  escapeHtml,
+  linkTaskId,
+} from './shared';
 import css from './taskRelations.css?inline';
 
 export type TaskRelationsOptions = {
@@ -27,17 +37,8 @@ const HL_ATTR = 'data-okt-rel-hl';
 const STATE_ATTR = 'data-okt-rel-state';
 const TTL_MS = 10 * 60_000;
 const REFRESH_MS = 5 * 60_000;
-
-const KIND_ORDER: RelationKind[] = ['dependsOn', 'requiredBy', 'relatesTo'];
-const KIND_LABEL: Record<RelationKind, string> = {
-  dependsOn: 'Depende de',
-  requiredBy: 'Requerida por',
-  relatesTo: 'Relacionada con',
-};
-
-const LINK_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.75 9.25a2.75 2.75 0 0 0 3.9.1l1.9-1.9a2.75 2.75 0 0 0-3.9-3.9l-.9.9M9.25 6.75a2.75 2.75 0 0 0-3.9-.1l-1.9 1.9a2.75 2.75 0 0 0 3.9 3.9l.9-.9"/></svg>`;
-const WAIT_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.25" y="7" width="9.5" height="6.5" rx="1.5" fill="currentColor"/><path d="M5.5 7V5.25a2.5 2.5 0 0 1 5 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
-const CHECK_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const HIDE_DONE_KEY = 'okt-relations-hide-done';
+const HIDE_DONE_ATTR = 'data-okt-rel-hide-done';
 
 type Summary = {
   list: Relation[];
@@ -49,25 +50,36 @@ type Summary = {
   selfDone: boolean;
 };
 
-function escapeHtml(text: string): string {
-  return text.replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
-  );
-}
-
 const cardOf = (taskId: string): HTMLElement | null =>
   document.querySelector<HTMLElement>(`${CARD_SELECTOR}[data-taskid="${CSS.escape(taskId)}"]`);
 
 const taskName = (card: HTMLElement | null): string =>
   (card?.querySelector('.task-name')?.textContent ?? '').trim();
 
-/**
- * Task id in a KanbanFlow task link: `/board/<board>#/task-details/<task>`
- * (same board) or `/t/<task>` (another board).
- */
-const linkTaskId = (href: string | null): string | null =>
-  href?.match(/(?:task-details|^\/t)\/([A-Za-z0-9]+)/)?.[1] ?? null;
+function readHideDone(): boolean {
+  try {
+    return localStorage.getItem(HIDE_DONE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeHideDone(value: boolean): void {
+  try {
+    if (value) localStorage.setItem(HIDE_DONE_KEY, '1');
+    else localStorage.removeItem(HIDE_DONE_KEY);
+  } catch {
+    // Storage blocked: the choice lasts until reload.
+  }
+}
+
+/** Member names of a task of this board, from the page snapshot. */
+function memberNames(taskId: string): string[] {
+  const data = getBoardData();
+  return (data?.tasks.get(taskId)?.memberIds ?? [])
+    .map((id) => data?.users.get(id)?.fullName ?? '')
+    .filter(Boolean);
+}
 
 /**
  * Makes KanbanFlow's task relations visible on the board and in the open task:
@@ -391,18 +403,30 @@ export function mountTaskRelations(options: TaskRelationsOptions): () => void {
     if (!s || !header) {
       info?.remove();
       section.querySelectorAll('.okt-rel-chip').forEach((el) => el.remove());
+      cleanBoardView(section);
+      section.removeAttribute(HIDE_DONE_ATTR);
       return;
     }
 
     const pct = Math.round((s.done / s.list.length) * 100);
     const hasLocal = s.list.some((r) => isLocal(r) && cardOf(r.taskId));
-    const view = JSON.stringify([s.done, s.list.length, s.waiting.length, s.blocking.length, hasLocal]);
+    const hideDone = readHideDone();
+    if (section.hasAttribute(HIDE_DONE_ATTR) !== (hideDone && s.done > 0)) {
+      section.toggleAttribute(HIDE_DONE_ATTR, hideDone && s.done > 0);
+    }
+    const view = JSON.stringify([s.done, s.list.length, s.waiting.length, s.blocking.length, hasLocal, hideDone]);
     if (!info) {
       info = document.createElement('span');
       info.className = 'okt-rel-summary';
       info.setAttribute('data-okt', 'task-relations');
       info.addEventListener('click', (e) => {
-        if (!(e.target as Element).closest('[data-action="pin"]') || !info?.dataset.task) return;
+        const action = (e.target as Element).closest<HTMLElement>('[data-action]')?.dataset.action;
+        if (action === 'hide-done') {
+          writeHideDone(!readHideDone());
+          rescan(onSections);
+          return;
+        }
+        if (action !== 'pin' || !info?.dataset.task) return;
         const id = info.dataset.task;
         document.querySelector<HTMLElement>('.taskDetails-close')?.click();
         window.setTimeout(() => pin(id), 150);
@@ -413,7 +437,7 @@ export function mountTaskRelations(options: TaskRelationsOptions): () => void {
     info.dataset.task = taskId;
     if (info.dataset.view !== view) {
       info.dataset.view = view;
-      info.innerHTML = `<span class="okt-rel-progress" title="${s.done} de ${s.list.length} relacionadas terminadas"><span class="okt-rel-progress__bar"><i style="width:${pct}%"></i></span>${s.done}/${s.list.length} terminadas</span>${s.waiting.length ? `<span class="okt-rel__flag" data-kind="dependsOn">${WAIT_ICON}Espera ${s.waiting.length}</span>` : ''}${s.blocking.length ? `<span class="okt-rel__flag" data-kind="requiredBy">Bloquea ${s.blocking.length}</span>` : ''}${hasLocal ? `<button type="button" class="okt-rel-summary__pin" data-action="pin" title="Cierra la tarea y resalta sus relaciones en el tablero">${LINK_ICON}Resaltar en el tablero</button>` : ''}`;
+      info.innerHTML = `<span class="okt-rel-progress" title="${s.done} de ${s.list.length} relacionadas terminadas"><span class="okt-rel-progress__bar"><i style="width:${pct}%"></i></span>${s.done}/${s.list.length} terminadas</span>${s.waiting.length ? `<span class="okt-rel__flag" data-kind="dependsOn">${WAIT_ICON}Espera ${s.waiting.length}</span>` : ''}${s.blocking.length ? `<span class="okt-rel__flag" data-kind="requiredBy">Bloquea ${s.blocking.length}</span>` : ''}${s.done ? `<button type="button" class="okt-rel-summary__pin" data-action="hide-done" aria-pressed="${hideDone}" title="${hideDone ? 'Mostrar' : 'Ocultar'} las relacionadas terminadas (lista y vista de tablero)">${hideDone ? `Mostrar terminadas (${s.done})` : 'Ocultar terminadas'}</button>` : ''}${hasLocal ? `<button type="button" class="okt-rel-summary__pin" data-action="pin" title="Cierra la tarea y resalta sus relaciones en el tablero">${LINK_ICON}Resaltar en el tablero</button>` : ''}`;
     }
 
     const byId = new Map(s.list.map((r) => [r.taskId, r]));
@@ -459,6 +483,17 @@ export function mountTaskRelations(options: TaskRelationsOptions): () => void {
         chip.innerHTML = label;
       }
     }
+
+    decorateBoardView(section, {
+      relations: s.list,
+      selfDone: s.selfDone,
+      isDone: isDoneColumn,
+      cardOf: (id) => {
+        const r = byId.get(id);
+        return r && !isLocal(r) ? null : cardOf(id);
+      },
+      memberNames,
+    });
   };
 
   function onSections(sections: HTMLElement[]): void {
@@ -496,6 +531,8 @@ export function mountTaskRelations(options: TaskRelationsOptions): () => void {
     removeStyle();
     document.querySelectorAll('.okt-rel').forEach(removeCardBadge);
     document.querySelectorAll('.okt-rel-summary, .okt-rel-chip').forEach((el) => el.remove());
+    cleanBoardView();
+    document.querySelectorAll(`[${HIDE_DONE_ATTR}]`).forEach((el) => el.removeAttribute(HIDE_DONE_ATTR));
     document.querySelectorAll(`[${STATE_ATTR}]`).forEach((el) => el.removeAttribute(STATE_ATTR));
   };
 }
