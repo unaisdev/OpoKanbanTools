@@ -39,6 +39,8 @@ const TTL_MS = 10 * 60_000;
 const REFRESH_MS = 5 * 60_000;
 const HIDE_DONE_KEY = 'okt-relations-hide-done';
 const HIDE_DONE_ATTR = 'data-okt-rel-hide-done';
+/** Pauses Modo foco (focus-mode) so dimmed or hidden related cards show. */
+const FOCUS_PAUSE_ATTR = 'data-okt-focus-paused';
 
 type Summary = {
   list: Relation[];
@@ -55,6 +57,15 @@ const cardOf = (taskId: string): HTMLElement | null =>
 
 const taskName = (card: HTMLElement | null): string =>
   (card?.querySelector('.task-name')?.textContent ?? '').trim();
+
+/** Closest ancestor that scrolls vertically (the page when none does). */
+function scrollParent(el: HTMLElement): Element {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if (/(auto|scroll)/.test(overflowY) && node.scrollHeight > node.clientHeight) return node;
+  }
+  return document.scrollingElement ?? document.documentElement;
+}
 
 function readHideDone(): boolean {
   try {
@@ -141,6 +152,20 @@ export function mountTaskRelations(options: TaskRelationsOptions): () => void {
 
   const applyHighlight = (): void => {
     document.querySelectorAll(`[${HL_ATTR}]`).forEach((el) => el.removeAttribute(HL_ATTR));
+    // Modo foco dims or hides other people's cards, related ones included:
+    // pause it while highlighting (hover, list or pinned).
+    const pauseFocus = Boolean(active);
+    if (document.documentElement.hasAttribute(FOCUS_PAUSE_ATTR) !== pauseFocus) {
+      const anchor = active ? cardOf(active) : null;
+      const before = anchor?.getBoundingClientRect().top ?? null;
+      document.documentElement.toggleAttribute(FOCUS_PAUSE_ATTR, pauseFocus);
+      // In its "hide" style the hidden cards come back and push the hovered
+      // card down: scroll by the same amount so it stays under the pointer.
+      if (anchor && before !== null) {
+        const delta = anchor.getBoundingClientRect().top - before;
+        if (Math.abs(delta) > 1) scrollParent(anchor).scrollTop += delta;
+      }
+    }
     if (!active) return;
     document.documentElement.setAttribute(HL_ATTR, 'on');
     cardOf(active)?.setAttribute(HL_ATTR, 'self');
@@ -198,7 +223,7 @@ export function mountTaskRelations(options: TaskRelationsOptions): () => void {
     const legend = KIND_ORDER.filter((k) => list.some((r) => r.kind === k))
       .map((k) => `<span class="okt-rel-bar__key" data-kind="${k}">${KIND_LABEL[k]}</span>`)
       .join('');
-    bar.innerHTML = `<span class="okt-rel-bar__text">${LINK_ICON}<span class="okt-rel-bar__name">Relaciones de <b>${escapeHtml(name || 'la tarea')}</b></span><span class="okt-rel-bar__count">${onBoard} en el tablero${elsewhere ? `, ${elsewhere} en otros tableros` : ''}</span></span>${legend}<button type="button" class="okt-rel-bar__close" data-action="unpin" title="Quitar el resaltado (Esc)" aria-label="Quitar el resaltado">×</button>`;
+    bar.innerHTML = `<span class="okt-rel-bar__text">${LINK_ICON}<span class="okt-rel-bar__name">Relaciones de <b>${escapeHtml(name || 'la tarea')}</b></span><span class="okt-rel-bar__count">${onBoard} en el tablero${elsewhere ? `, ${elsewhere} en otros tableros` : ''}${document.documentElement.hasAttribute('data-okt-focus') ? ' · Modo foco en pausa' : ''}</span></span>${legend}<button type="button" class="okt-rel-bar__close" data-action="unpin" title="Quitar el resaltado (Esc)" aria-label="Quitar el resaltado">×</button>`;
   };
 
   // ── Opening tasks ────────────────────────────────────────────────────────
@@ -327,7 +352,12 @@ export function mountTaskRelations(options: TaskRelationsOptions): () => void {
       });
       if (options.hoverHighlight) {
         const enter = () => !pinned && setActive(el.dataset.task ?? null);
-        const leave = () => !pinned && !pop && setActive(null);
+        // Short grace: pausing Modo foco can shift the board for a frame.
+        const leave = () =>
+          window.setTimeout(() => {
+            if (pinned || pop || active !== el.dataset.task) return;
+            if (!el.matches(':hover, :focus-visible')) setActive(null);
+          }, 120);
         el.addEventListener('mouseenter', enter);
         el.addEventListener('mouseleave', leave);
         el.addEventListener('focus', enter);
@@ -529,6 +559,7 @@ export function mountTaskRelations(options: TaskRelationsOptions): () => void {
     closePop();
     unpin();
     removeStyle();
+    document.documentElement.removeAttribute(FOCUS_PAUSE_ATTR);
     document.querySelectorAll('.okt-rel').forEach(removeCardBadge);
     document.querySelectorAll('.okt-rel-summary, .okt-rel-chip').forEach((el) => el.remove());
     cleanBoardView();
