@@ -16,6 +16,7 @@ import './okr-tasks';
 import './estimate-summary';
 import './pr-status';
 import './pr-stack';
+import './task-relations';
 import './compact-done';
 import './task-expand';
 import './collapsible-sections';
