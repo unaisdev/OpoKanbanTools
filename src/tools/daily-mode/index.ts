@@ -1,5 +1,5 @@
 import { registerTool } from '@/src/core/registry';
-import { mountDailyMode, parseNameList, type DailyOptions } from './dailyMode';
+import { mountDailyMode, parseNameList, parseSquads, type DailyOptions } from './dailyMode';
 
 export const TOOL_ID = 'daily-mode';
 
@@ -24,7 +24,7 @@ registerTool({
   id: TOOL_ID,
   name: 'Modo daily',
   description:
-    'Botón en la cabecera (o Alt+Mayús+D) para hacer la daily persona a persona: resalta sus tarjetas, lista lo que terminó o movió desde ayer y lo que tiene en curso, y lleva un temporizador de turno con aviso. Al acabar, un resumen con lo que habló cada uno.',
+    'Botón en la cabecera (o Alt+Mayús+D) para hacer la daily persona a persona, del squad que elijas: resalta sus tarjetas, lista lo que terminó o movió desde ayer y lo que tiene en curso, y lleva un temporizador de turno con aviso. Al acabar, un resumen con lo que habló cada uno.',
   icon: dailyIcon,
   defaultEnabled: true,
   settingsFields: [
@@ -59,11 +59,20 @@ registerTool({
       defaultValue: false,
     },
     {
+      key: 'squads',
+      label: 'Squads',
+      description:
+        'Uno por línea: «Nombre | swimlanes | personas». Antes de empezar eliges con qué squad haces la daily (se recuerda). Las swimlanes van separadas por comas y vale con parte del nombre; si no pones ninguna, se usa el nombre del squad («Gremlins» incluye «[US] Gremlins»). Las personas son opcionales: si las pones, participan justo esas. Vacío: sin selector, todo el tablero.',
+      type: 'textarea',
+      section: 'Participantes',
+      placeholder: 'Gremlins\nBugbusters | Bugbusters, Fuegos | Ana, Luis',
+      defaultValue: 'Gremlins\nBugbusters',
+    },
+    {
       key: 'people',
-      label: 'Quién participa',
+      label: 'Quién participa (sin squad)',
       type: 'select',
       defaultValue: 'cards',
-      section: 'Participantes',
       options: [
         { value: 'cards', label: 'Quien tiene tareas en el tablero (sin contar Terminado)' },
         { value: 'all', label: 'Todos los usuarios del tablero' },
@@ -71,9 +80,9 @@ registerTool({
     },
     {
       key: 'swimlanes',
-      label: 'Solo estas swimlanes',
+      label: 'Solo estas swimlanes (sin squad)',
       description:
-        'Separadas por comas; vale con parte del nombre («Gremlins» incluye «[US] Gremlins»). Vacío: todas. Decide quién participa; de cada persona se listan todas sus tareas.',
+        'Para la daily de «Todo el tablero». Separadas por comas; vale con parte del nombre. Vacío: todas. Decide quién participa; de cada persona se listan todas sus tareas.',
       type: 'text',
       placeholder: 'Gremlins, Fuegos',
       defaultValue: '',
@@ -152,6 +161,7 @@ registerTool({
       autoNext: config.autoNext === true,
       people: pick(config.people, ['cards', 'all'] as const, 'cards'),
       swimlanes: parseNameList(config.swimlanes),
+      squads: parseSquads(config.squads),
       exclude: parseNameList(config.exclude),
       order: pick(config.order, ['random', 'name', 'custom'] as const, 'random'),
       customOrder: parseNameList(config.customOrder),

@@ -30,6 +30,8 @@ export type DailyOptions = {
   exclude: string[];
   /** Normalized swimlane name fragments; empty = every swimlane. */
   swimlanes: string[];
+  /** Squads to pick from before starting (empty = no picker). */
+  squads: Squad[];
   /** Lowercase column names. */
   doneColumns: Set<string>;
   hideColumns: Set<string>;
@@ -39,10 +41,21 @@ export type DailyOptions = {
 
 type Phase = 'ready' | 'running' | 'summary';
 
+/** A team with its own daily: its swimlanes and, optionally, its people. */
+export type Squad = {
+  name: string;
+  /** Normalized swimlane name fragments. */
+  swimlanes: string[];
+  /** Normalized names; when set, the participants are exactly these. */
+  people: string[];
+};
+
 type State = {
   phase: Phase;
   path: string;
   day: string;
+  /** Squad name, or null for the whole board. */
+  squad: string | null;
   order: string[];
   absent: string[];
   current: string | null;
@@ -118,6 +131,29 @@ export function parseNameList(value: unknown): string[] {
   return value.split(',').map(normalizeName).filter(Boolean);
 }
 
+/**
+ * Squads typed in Options, one per line: `Name | swimlanes | people`. The
+ * swimlanes (comma list, part of the name) default to the squad's name; the
+ * people (comma list) are optional. Blank lines and `#` comments are skipped.
+ */
+export function parseSquads(value: unknown): Squad[] {
+  if (typeof value !== 'string') return [];
+  const out: Squad[] = [];
+  for (const line of value.split('\n')) {
+    const text = line.trim();
+    if (!text || text.startsWith('#')) continue;
+    const [name = '', lanes = '', people = ''] = text.split('|').map((part) => part.trim());
+    if (!name || out.some((s) => normalizeName(s.name) === normalizeName(name))) continue;
+    const swimlanes = parseNameList(lanes);
+    out.push({
+      name: name.slice(0, 60),
+      swimlanes: swimlanes.length ? swimlanes : [normalizeName(name)],
+      people: parseNameList(people),
+    });
+  }
+  return out;
+}
+
 /** `Ana` matches `Ana García`; `garcia` matches it too; `ana garcia` exactly. */
 export function nameMatches(fullName: string, token: string): boolean {
   const name = normalizeName(fullName);
@@ -148,7 +184,7 @@ function isEditable(target: EventTarget | null): boolean {
   );
 }
 
-type Prefs = { folded?: boolean; left?: number; top?: number };
+type Prefs = { folded?: boolean; left?: number; top?: number; squad?: string | null };
 
 function readPrefs(): Prefs {
   try {
@@ -222,10 +258,15 @@ export function mountDailyMode(options: DailyOptions): () => void {
 
   const hasSwimlanes = () => Boolean(document.querySelector('.board-swimlane-name'));
 
-  const inScope = (card: CardInfo): boolean =>
-    !options.swimlanes.length ||
-    !hasSwimlanes() ||
-    options.swimlanes.some((s) => normalizeName(card.swimlane).includes(s));
+  const squadOf = (name: string | null | undefined): Squad | null =>
+    options.squads.find((s) => s.name === name) ?? null;
+
+  const inScope = (card: CardInfo, squad: Squad | null): boolean => {
+    const lanes = squad ? squad.swimlanes : options.swimlanes;
+    return (
+      !lanes.length || !hasSwimlanes() || lanes.some((s) => normalizeName(card.swimlane).includes(s))
+    );
+  };
 
   const collectCards = (now: Date): CardInfo[] => {
     const columns = getColumnNames();
@@ -255,13 +296,17 @@ export function mountDailyMode(options: DailyOptions): () => void {
     return out;
   };
 
-  const candidates = (cards: CardInfo[]): string[] => {
+  const candidates = (cards: CardInfo[], squad: Squad | null): string[] => {
     const ids = new Set<string>();
-    if (options.people === 'all') {
+    if (squad?.people.length) {
+      for (const id of getBoardData()?.users.keys() ?? []) {
+        if (squad.people.some((t) => nameMatches(nameOf(id), t))) ids.add(id);
+      }
+    } else if (options.people === 'all' && !squad) {
       for (const id of getBoardData()?.users.keys() ?? []) ids.add(id);
     } else {
       for (const card of cards) {
-        if (!card.done && inScope(card)) card.members.forEach((m) => ids.add(m));
+        if (!card.done && inScope(card, squad)) card.members.forEach((m) => ids.add(m));
       }
     }
     return [...ids].filter((id) => !options.exclude.some((t) => nameMatches(nameOf(id), t)));
@@ -498,11 +543,17 @@ export function mountDailyMode(options: DailyOptions): () => void {
 
   const newState = (): State => {
     const cards = collectCards(new Date());
+    const remembered = readPrefs().squad;
+    const squad =
+      remembered === null && options.squads.length
+        ? null
+        : (squadOf(remembered) ?? options.squads[0] ?? null);
     return {
       phase: 'ready',
       path: location.pathname,
       day: dayKey(new Date()),
-      order: orderPeople(candidates(cards)),
+      squad: squad?.name ?? null,
+      order: orderPeople(candidates(cards, squad)),
       absent: [],
       current: null,
       spent: {},
@@ -534,6 +585,20 @@ export function mountDailyMode(options: DailyOptions): () => void {
     syncButton();
   };
 
+  const isHidden = () => Boolean(panel?.classList.contains('okt-daily--hidden'));
+
+  /** Hides the panel of a running daily: its turn timer and highlight go on. */
+  const hide = (): void => {
+    panel?.classList.add('okt-daily--hidden');
+    syncButton();
+  };
+
+  const show = (): void => {
+    panel?.classList.remove('okt-daily--hidden');
+    place();
+    syncButton();
+  };
+
   const close = (): void => {
     stopTick();
     clearHighlight();
@@ -546,8 +611,14 @@ export function mountDailyMode(options: DailyOptions): () => void {
   };
 
   const syncButton = (): void => {
+    const visible = Boolean(panel) && !isHidden();
+    const live = state?.phase === 'running' && !visible;
     for (const btn of document.querySelectorAll<HTMLElement>(`.${BUTTON_CLASS}`)) {
-      btn.setAttribute('aria-pressed', String(Boolean(panel)));
+      btn.setAttribute('aria-pressed', String(visible));
+      btn.classList.toggle('okt-daily-toggle--live', live);
+      btn.title = live
+        ? 'Volver a la daily en curso (Alt+Mayús+D)'
+        : 'Modo daily: turnos por persona (Alt+Mayús+D)';
     }
   };
 
@@ -670,6 +741,35 @@ export function mountDailyMode(options: DailyOptions): () => void {
     return strip;
   };
 
+  /** Squad chips (plus the whole board) in the ready phase. */
+  const squadPicker = (): HTMLElement => {
+    const s = state!;
+    const box = el('div', 'okt-daily__squads');
+    box.setAttribute('role', 'radiogroup');
+    box.setAttribute('aria-label', 'Squad');
+    const choices: Array<string | null> = [...options.squads.map((q) => q.name), null];
+    for (const name of choices) {
+      const chip = el('button', 'okt-daily__squad', name ?? 'Todo el tablero');
+      chip.type = 'button';
+      chip.setAttribute('role', 'radio');
+      chip.setAttribute('aria-checked', String(s.squad === name));
+      chip.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (s.squad === name) return;
+        s.squad = name;
+        writePrefs({ squad: name });
+        s.order = orderPeople(candidates(collectCards(new Date()), squadOf(name)));
+        s.absent = [];
+        render();
+        place();
+      });
+      box.append(chip);
+    }
+    return box;
+  };
+
+  const title = (): string => (state?.squad ? `Daily · ${state.squad}` : 'Daily');
+
   const renderReady = (): HTMLElement[] => {
     const s = state!;
     const list = active();
@@ -677,7 +777,7 @@ export function mountDailyMode(options: DailyOptions): () => void {
     const info = el(
       'p',
       'okt-daily__info',
-      `${list.length} personas · turnos de ${String(minutes).replace('.', ',')} min · ${
+      `${list.length} ${list.length === 1 ? 'persona' : 'personas'} · turnos de ${String(minutes).replace('.', ',')} min · ${
         { random: 'orden aleatorio', name: 'orden alfabético', custom: 'orden fijo' }[options.order]
       }. Clic en alguien para marcar que no está.`,
     );
@@ -731,9 +831,19 @@ export function mountDailyMode(options: DailyOptions): () => void {
     startBtn.disabled = !list.length;
     actions.append(startBtn);
 
-    const nodes: HTMLElement[] = [head('Daily'), info];
+    const nodes: HTMLElement[] = [head('Daily')];
+    if (options.squads.length) nodes.push(squadPicker());
+    nodes.push(info);
     if (!s.order.length) {
-      nodes.push(el('p', 'okt-daily__empty', 'No hay nadie con tareas en el tablero (revisa las swimlanes de las opciones).'));
+      nodes.push(
+        el(
+          'p',
+          'okt-daily__empty',
+          s.squad
+            ? `Nadie del squad ${s.squad} tiene tareas en el tablero (revisa sus swimlanes en las opciones).`
+            : 'No hay nadie con tareas en el tablero (revisa las swimlanes de las opciones).',
+        ),
+      );
     }
     nodes.push(order, actions);
     return nodes;
@@ -746,7 +856,7 @@ export function mountDailyMode(options: DailyOptions): () => void {
     const total = el('span', 'okt-daily__total');
     total.title = 'Duración de la daily';
     const progress = el('span', 'okt-daily__progress', `${index + 1}/${list.length}`);
-    const nodes: HTMLElement[] = [head('Daily', [progress, total])];
+    const nodes: HTMLElement[] = [head(title(), [progress, total])];
 
     const person = el('div', 'okt-daily__person');
     const id = s.current!;
@@ -794,7 +904,7 @@ export function mountDailyMode(options: DailyOptions): () => void {
       day: 'numeric',
       month: 'long',
     });
-    const lines = [`Daily · ${date} · ${clock((s.endedAt ?? Date.now()) - (s.startedAt ?? Date.now()))}`];
+    const lines = [`Daily${s.squad ? ` ${s.squad}` : ''} · ${date} · ${clock((s.endedAt ?? Date.now()) - (s.startedAt ?? Date.now()))}`];
     for (const id of s.order) {
       if (s.absent.includes(id)) continue;
       const time = spentOf(id);
@@ -808,7 +918,7 @@ export function mountDailyMode(options: DailyOptions): () => void {
   const renderSummary = (): HTMLElement[] => {
     const s = state!;
     const total = (s.endedAt ?? Date.now()) - (s.startedAt ?? Date.now());
-    const nodes: HTMLElement[] = [head('Daily terminada')];
+    const nodes: HTMLElement[] = [head(state?.squad ? `Daily terminada · ${state.squad}` : 'Daily terminada')];
     const info = el('p', 'okt-daily__info');
     info.append(el('strong', '', clock(total)), ' en total');
     const rows = el('div', 'okt-daily__summary');
@@ -923,6 +1033,7 @@ export function mountDailyMode(options: DailyOptions): () => void {
         handle.removeEventListener('pointermove', move);
         handle.removeEventListener('pointerup', up);
         handle.removeEventListener('pointercancel', up);
+        draggedAt = Date.now();
         if (panel) writePrefs({ left: parseFloat(panel.style.left), top: parseFloat(panel.style.top) });
       };
       handle.addEventListener('pointermove', move);
@@ -934,10 +1045,24 @@ export function mountDailyMode(options: DailyOptions): () => void {
   // ── Header button, keys, restore ────────────────────────────────────────
 
   const toggle = (): void => {
-    if (panel) {
-      if (state?.phase === 'running') finish();
-      else close();
-    } else open();
+    if (!panel) open();
+    else if (isHidden()) show();
+    else if (state?.phase === 'running') hide();
+    else close();
+  };
+
+  /** Drag end: the click that follows must not count as "outside". */
+  let draggedAt = 0;
+
+  const onDocClick = (e: MouseEvent): void => {
+    if (!panel || isHidden() || Date.now() - draggedAt < 300) return;
+    const target = e.target as Element | null;
+    if (!target?.isConnected || panel.contains(target)) return;
+    // The header button toggles on its own; an open task (opened from the
+    // panel, say) and its menus do not count as outside.
+    if (target.closest(`.${BUTTON_CLASS}, .taskDetails-wrapper, .popover, .dropdown-menu`)) return;
+    if (state?.phase === 'running') hide();
+    else close();
   };
 
   const addButton = (containers: HTMLElement[]): void => {
@@ -965,12 +1090,13 @@ export function mountDailyMode(options: DailyOptions): () => void {
       toggle();
       return;
     }
-    if (!panel || !state || e.altKey || e.metaKey || e.ctrlKey || isEditable(e.target)) return;
+    if (!panel || isHidden() || !state || e.altKey || e.metaKey || e.ctrlKey || isEditable(e.target)) return;
     if (document.querySelector('.taskDetails-wrapper')) return;
     if (state.phase === 'running') {
       if (e.key === 'ArrowRight') next();
       else if (e.key === 'ArrowLeft') prev();
       else if (e.key === 'p' || e.key === 'P') togglePause();
+      else if (e.key === 'Escape') hide();
       else return;
       e.preventDefault();
       e.stopPropagation();
@@ -985,7 +1111,7 @@ export function mountDailyMode(options: DailyOptions): () => void {
       const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null') as State | null;
       if (!saved || saved.path !== location.pathname || saved.day !== dayKey(new Date())) return;
       if (Date.now() - (saved.startedAt ?? 0) > RESTORE_MS) return;
-      state = saved;
+      state = { ...saved, squad: saved.squad ?? null };
       open();
     } catch {
       // Nothing to restore.
@@ -994,12 +1120,14 @@ export function mountDailyMode(options: DailyOptions): () => void {
 
   const unwatch = watchElements(HEADER_SELECTOR, addButton);
   document.addEventListener('keydown', onKey, true);
+  document.addEventListener('click', onDocClick, true);
   window.addEventListener('resize', place);
   restore();
 
   return () => {
     unwatch();
     document.removeEventListener('keydown', onKey, true);
+    document.removeEventListener('click', onDocClick, true);
     window.removeEventListener('resize', place);
     stopTick();
     clearHighlight();

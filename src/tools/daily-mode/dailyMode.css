@@ -10,6 +10,31 @@ html[data-okt-theme-mode='dark'] .okt-daily-toggle[aria-pressed='true'] {
   color: var(--okt-accent, #818cf8);
 }
 
+/* A daily runs while its panel is hidden: a dot on the header button. */
+.okt-daily-toggle--live {
+  position: relative;
+  opacity: 1;
+}
+
+.okt-daily-toggle--live::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 2px var(--okt-surface, #fff);
+  animation: okt-daily-live 1.6s ease-in-out infinite;
+}
+
+@keyframes okt-daily-live {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 /* ── Board: the current person's cards stand out ───────────────────────── */
 
 html[data-okt-daily='dim'] .task[data-taskid]:not([data-okt-daily-hl]) {
@@ -121,6 +146,38 @@ html[data-okt-theme-mode='dark'] .okt-daily {
 .okt-daily__icon:focus-visible {
   opacity: 1;
   background: rgba(127, 127, 127, 0.14);
+}
+
+.okt-daily--hidden {
+  display: none;
+}
+
+/* Squad picker (ready phase). */
+.okt-daily__squads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 16px 10px;
+}
+
+.okt-daily__squad {
+  padding: 4px 12px;
+  border: 1px solid rgba(127, 127, 127, 0.3);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.okt-daily__squad:hover,
+.okt-daily__squad:focus-visible {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.okt-daily__squad[aria-checked='true'] {
+  border-color: var(--okt-daily-accent);
+  background: var(--okt-daily-accent);
+  color: #fff !important;
 }
 
 .okt-daily__info {
