@@ -418,12 +418,27 @@ html[data-okt-theme-mode='dark'] .okt-rel-pop {
 
 /* ── Open task: relations section ───────────────────────────────────────── */
 
-.okt-rel-summary {
-  display: inline-flex;
+/* Header: title, count and view switch on one centered line; progress,
+   flags and buttons on a second line, centered. */
+.taskDetails-sectionHeader:has(> .okt-rel-summary) {
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-left: 10px;
+  row-gap: 10px;
+}
+
+.taskDetails-sectionHeader:has(> .okt-rel-summary) > .taskDetails-relationsChangeView {
+  margin-left: auto;
+}
+
+.okt-rel-summary {
+  order: 10;
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
 }
 
 .okt-rel-summary .okt-rel__flag {
@@ -499,6 +514,17 @@ html[data-okt-theme-mode='dark'] .okt-rel-chip[data-state='blocked'] {
 /* Narrower columns: three fit in KanbanFlow's 600px dialog without scrolling. */
 .relationBoardView-column:has(.okt-rbv) {
   min-width: 148px !important;
+  margin: 0 !important;
+}
+
+/* Swimlane name and columns centered (left-aligned again when they overflow). */
+.relationBoardView-columns:has(.okt-rbv) {
+  justify-content: safe center;
+  gap: 8px;
+}
+
+.relationBoardView-swimlaneName:has(+ .relationBoardView-columns .okt-rbv) {
+  text-align: center;
 }
 
 .relationBoardView-task:has(> .okt-rbv) {
