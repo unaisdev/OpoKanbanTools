@@ -2,7 +2,7 @@
 
 Chrome extension (Manifest V3) that adds custom **action bubbles** next to an open KanbanFlow task, backed by a plugin architecture and an options page for credentials and tool toggles.
 
-Ships the plugin architecture, admin panel, **CI Build** (GitHub Actions from a KanbanFlow task), **Sentry Actions** (resolve / assign / comment from the task rail), **Board Timer** (start / stop the task timer straight from the board cards), **Tema moderno** (a modern light / dark theme for KanbanFlow), and **Abrir** (open the task's branch in Herdr or Orca).
+Ships the plugin architecture, admin panel, **CI Build** (GitHub Actions from a KanbanFlow task), **Sentry Actions** (resolve / assign / comment from the task rail), **Board Timer** (start / stop the task timer straight from the board cards), **Tema moderno** (a modern light / dark theme for KanbanFlow), **Abrir** (open the task's branch in Herdr or Orca) and **Test A/B en Firebase** (prepare a Remote Config experiment from the task).
 
 ## Stack
 
@@ -220,6 +220,20 @@ A browser extension cannot start local programs, so it goes through a small **na
 3. Quit the browser completely and open it again. Reloading the extension is not enough: the browser only reads native hosts at startup.
 
 Option **Checkout principal del repo** (default `~/Workspace/react-web-app`) is the repo the worktrees come from (TUI: where Claude opens). The host only accepts an alphanumeric task ID, a branch name that passes `git check-ref-format` and a path to a git checkout; commands run without a shell (the setup pane quotes its arguments). TUI mode needs the Herdr server running and the `herdr-task` skill installed for Claude.
+
+## Test A/B en Firebase (`firebase-ab`)
+
+Side-rail button in the opened task (disabled by default) that prepares a Firebase A/B test on a Remote Config parameter. Firebase has no public API to create experiments (the Remote Config REST API and the CLI only get, list and delete them), so the tool builds the experiment and you enter it in the console.
+
+- **Remote config**: the parameter key, typed by hand (it must already exist in Firebase), and the value type: string, number, boolean or JSON.
+- **Variantes**: Baseline plus up to 7 variants, each with its value (validated for its type) and the equal split Firebase proposes. Renaming and removing variants is allowed.
+- **Segmentación**: Android / iOS / Web (one experiment per platform, named `[ANDROID] …`, `[iOS] …`, `[WEB] …` like the existing ones), the share of users exposed and optional extra conditions.
+- **Objetivos**: main goal (Firebase's built-in metrics are suggested; any Analytics event works) and other goals.
+- **Nombre y descripción**: the task title without its `[…]` tags, and a description with the KanbanFlow link.
+
+**Para pegar en Firebase** lists each value with a *Copiar* button, in the order of the console's steps. **Copiar resumen** copies the whole plan as text; **Copiar y abrir Firebase** also opens A/B Testing in the project (then *Crear experimento → Remote Config*). The draft is kept per task in this browser until **Restablecer**.
+
+Options: Firebase project (default `opositatest-1358`), default platforms (`android, ios`) and default main goal.
 
 ## Adding another tool later
 

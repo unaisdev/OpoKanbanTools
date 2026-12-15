@@ -1,6 +1,7 @@
 import './ci-build';
 import './sentry-resolve';
 import './sentry-errors';
+import './firebase-ab';
 import './board-timer';
 import './modern-theme';
 import './time-progress';

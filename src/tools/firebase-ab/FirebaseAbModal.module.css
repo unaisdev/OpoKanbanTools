@@ -1,0 +1,289 @@
+.root {
+  font-size: 13px;
+}
+
+.explain {
+  margin: 0 0 12px;
+  line-height: 1.5;
+  color: #3d444d;
+}
+
+.section {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #d1d9e0;
+  border-radius: 8px;
+}
+
+.sectionTitle {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #59636e;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.muted {
+  margin: 4px 0 8px;
+  color: #59636e;
+  font-size: 12px;
+  word-break: break-word;
+}
+
+.input,
+.select,
+.textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f2328;
+  font: inherit;
+}
+
+.input,
+.select {
+  height: 32px;
+  padding: 0 8px;
+}
+
+.select {
+  width: auto;
+  min-width: 96px;
+}
+
+.textarea {
+  min-height: 56px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  outline: 2px solid #0969da;
+  outline-offset: -1px;
+}
+
+.inputRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.inputRow .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.fieldError {
+  margin: 4px 0 0;
+  color: #d1242f;
+  font-size: 12px;
+}
+
+.variant {
+  padding: 8px 0;
+  border-top: 1px solid #e6eaef;
+}
+
+.variant:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.variantHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+
+.variantName {
+  flex: 1;
+  font-weight: 600;
+}
+
+.variantNameInput {
+  flex: 1;
+  height: 26px;
+  font-weight: 600;
+}
+
+.weight {
+  flex: none;
+  min-width: 36px;
+  color: #59636e;
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.iconBtn {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #59636e;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.iconBtn:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: #d1242f;
+}
+
+.linkBtn {
+  margin-top: 4px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #0969da;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.linkBtn:hover {
+  text-decoration: underline;
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 8px 10px;
+  align-items: center;
+}
+
+.grid > label {
+  color: #3d444d;
+}
+
+.percent {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.percent .input {
+  width: 80px;
+}
+
+.warn {
+  margin: 0 0 12px;
+  padding: 8px 10px 8px 26px;
+  border: 1px solid #d4a72c66;
+  border-radius: 8px;
+  background: #fff8c5;
+  line-height: 1.5;
+}
+
+.paste {
+  margin: 0;
+}
+
+.pasteRow {
+  display: grid;
+  grid-template-columns: 110px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0;
+  border-top: 1px solid #e6eaef;
+}
+
+.pasteRow:first-child {
+  border-top: 0;
+}
+
+.pasteRow dt {
+  color: #59636e;
+  font-size: 12px;
+}
+
+.pasteRow dd {
+  margin: 0;
+}
+
+.pasteValue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copyBtn {
+  height: 24px;
+  min-width: 68px;
+  padding: 0 8px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #f6f8fa;
+  color: #1f2328;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.copyBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.button {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #f6f8fa;
+  color: #1f2328;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.primary {
+  background: #1f883d;
+  border-color: #1f883d;
+  color: #fff;
+}
