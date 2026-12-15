@@ -302,6 +302,13 @@ function configSummary(
   return bits.join(' · ') + extra;
 }
 
+/** Keys whose value in `draft` differs from `base` (any key order). */
+function changedKeys(draft: Record<string, unknown>, base: Record<string, unknown>): string[] {
+  return Object.keys(draft).filter(
+    (key) => JSON.stringify(draft[key]) !== JSON.stringify(base[key]),
+  );
+}
+
 export function ToolCard({
   tool,
   state,
@@ -312,6 +319,46 @@ export function ToolCard({
   const [configOpen, setConfigOpen] = useState(false);
   const panelId = useId();
   const hasFields = tool.settingsFields.length > 0;
+
+  // Edits go to a local draft and are saved with «Aplicar cambios»: saving on
+  // every keystroke re-rendered the page busy (fields disabled) and the
+  // focused field lost the keyboard.
+  // `base` is the saved config the draft started from; only the keys edited
+  // since then are applied, merged over the latest saved config, so a change
+  // saved elsewhere meanwhile (another tab, the board header button…) stays.
+  const saved = state.config;
+  const [{ draft, base }, setEdit] = useState(() => ({ draft: saved, base: saved }));
+  const edited = changedKeys(draft, base);
+  const dirty = edited.length > 0;
+
+  const setDraft = (update: (prev: Record<string, unknown>) => Record<string, unknown>) =>
+    setEdit((prev) => ({ ...prev, draft: update(prev.draft) }));
+
+  // Saved config changed: follow it, keeping unapplied edits on top.
+  useEffect(() => {
+    setEdit((prev) => {
+      const keys = changedKeys(prev.draft, prev.base);
+      if (!keys.length) return { draft: saved, base: saved };
+      const draft = { ...saved };
+      for (const key of keys) draft[key] = prev.draft[key];
+      return { draft, base: saved };
+    });
+  }, [saved]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const apply = () => {
+    if (!dirty || busy) return;
+    const next = { ...saved };
+    for (const key of edited) next[key] = draft[key];
+    onConfigChange(next);
+  };
+  const discard = () => setEdit({ draft: saved, base: saved });
 
   return (
     <article className={styles.root} data-enabled={state.enabled || undefined}>
@@ -361,7 +408,10 @@ export function ToolCard({
             </span>
             {!configOpen ? (
               <span className={styles.configSummary}>
-                {configSummary(tool.settingsFields, state.config)}
+                {dirty ? (
+                  <span className={styles.unsavedTag}>Cambios sin aplicar · </span>
+                ) : null}
+                {configSummary(tool.settingsFields, draft)}
               </span>
             ) : (
               <span className={styles.configHint}>Hide options</span>
@@ -369,7 +419,16 @@ export function ToolCard({
           </button>
 
           {configOpen ? (
-            <div className={styles.fields} id={panelId}>
+            <div
+              className={styles.fields}
+              id={panelId}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  apply();
+                }
+              }}
+            >
               {tool.settingsFields.map((field, i) => {
                 const prev = tool.settingsFields[i - 1];
                 const heading =
@@ -379,10 +438,10 @@ export function ToolCard({
                     {heading ? <h4 className={styles.sectionHeading}>{heading}</h4> : null}
                     <FieldControl
                       field={field}
-                      value={state.config[field.key]}
-                      disabled={busy || !state.enabled}
+                      value={draft[field.key]}
+                      disabled={!state.enabled}
                       onChange={(next) =>
-                        onConfigChange({ ...state.config, [field.key]: next })
+                        setDraft((prev) => ({ ...prev, [field.key]: next }))
                       }
                     />
                   </Fragment>
@@ -390,11 +449,38 @@ export function ToolCard({
               })}
               {tool.renderSettingsExtra
                 ? tool.renderSettingsExtra({
-                    config: state.config,
-                    disabled: Boolean(busy) || !state.enabled,
-                    onConfigChange: (patch) => onConfigChange({ ...state.config, ...patch }),
+                    config: draft,
+                    disabled: !state.enabled,
+                    onConfigChange: (patch) => setDraft((prev) => ({ ...prev, ...patch })),
                   })
                 : null}
+              {state.enabled ? (
+                <div className={styles.applyBar} data-dirty={dirty || undefined}>
+                  <span className={styles.applyStatus} role="status">
+                    {busy && dirty
+                      ? 'Guardando…'
+                      : dirty
+                        ? 'Cambios sin aplicar (⌘/Ctrl+Enter)'
+                        : 'Todo guardado'}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.discardButton}
+                    disabled={!dirty || busy}
+                    onClick={discard}
+                  >
+                    Descartar
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.applyButton}
+                    disabled={!dirty || busy}
+                    onClick={apply}
+                  >
+                    Aplicar cambios
+                  </button>
+                </div>
+              ) : null}
               {!state.enabled ? (
                 <p className={styles.configDisabledNote}>
                   Enable the tool to edit these options.

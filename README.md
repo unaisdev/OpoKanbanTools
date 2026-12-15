@@ -107,6 +107,8 @@ registerTool({
 });
 ```
 
+In Options, a tool's fields are edited as a draft: nothing is saved while typing, and **Aplicar cambios** (or ⌘/Ctrl+Enter) saves only the edited keys over the latest stored config, so a change saved meanwhile elsewhere (another tab, a board header button) is kept. **Descartar** drops the draft, and leaving the page with unapplied edits asks first. Fields can be grouped with `section`, `checklist` stores a `string[]`, and `renderSettingsExtra` adds a tool's own block (it edits the same draft).
+
 `TaskContext` is scraped from the open task (title, description, labels, parsed GitHub/Sentry links). Refine selectors in `src/inject/taskParser.ts` and `src/inject/bubbleBar.ts` against live KanbanFlow DOM when building real tools.
 
 ### Security notes
