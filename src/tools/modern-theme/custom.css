@@ -1,0 +1,160 @@
+/*
+ * OpoKanbanTools — Modern theme: personalization options.
+ *
+ * Loaded after palettes.css, so these rules win over a palette at the same
+ * specificity. Numeric values (radius, tint, column gap, text scale) are set
+ * inline on <html> by theme.ts; the rest are attributes on <html>:
+ *   data-okt-font       = rounded | humanist | serif | mono   (absent: system)
+ *   data-okt-text-scale = present when the text size is not 100 %
+ *   data-okt-stripe     = thick | top | none                  (absent: left)
+ *   data-okt-shadows    = none | strong                       (absent: soft)
+ *   data-okt-header     = solid                               (absent: gradient)
+ *   data-okt-bg         = accent | dots | grid                (absent: plain)
+ *   data-okt-motion     = off
+ */
+
+/* ── Font ──────────────────────────────────────────────────────────────── */
+
+html.okt-theme[data-okt-font='rounded'] {
+  --okt-font: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Varela Round', system-ui, sans-serif;
+}
+
+html.okt-theme[data-okt-font='humanist'] {
+  --okt-font: 'Seravek', 'Gill Sans Nova', 'Ubuntu', 'Calibri', 'DejaVu Sans', source-sans-pro, sans-serif;
+}
+
+html.okt-theme[data-okt-font='serif'] {
+  --okt-font: ui-serif, 'Iowan Old Style', 'Charter', 'Georgia', 'Cambria', serif;
+}
+
+html.okt-theme[data-okt-font='mono'] {
+  --okt-font: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Code', 'Menlo', 'Consolas', monospace;
+}
+
+/* Code keeps its monospace font; icons are background images, untouched. */
+html.okt-theme[data-okt-font] body,
+html.okt-theme[data-okt-font] body :not(code, pre, kbd, samp, code *, pre *) {
+  font-family: var(--okt-font) !important;
+}
+
+/* ── Text size (cards and column headers) ──────────────────────────────── */
+
+html.okt-theme[data-okt-text-scale] .task-name {
+  font-size: calc(13px * var(--okt-text-scale, 1));
+}
+
+html.okt-theme[data-okt-text-scale][data-okt-density='compact'] .task-name {
+  font-size: calc(12px * var(--okt-text-scale, 1));
+}
+
+html.okt-theme[data-okt-text-scale] .body--largeTaskName .task-name {
+  font-size: calc(14px * var(--okt-text-scale, 1));
+}
+
+html.okt-theme[data-okt-text-scale] .task .task-label {
+  font-size: calc(11px * var(--okt-text-scale, 1));
+  height: calc(20px * var(--okt-text-scale, 1));
+}
+
+html.okt-theme[data-okt-text-scale][data-okt-density='compact'] .task .task-label {
+  height: calc(18px * var(--okt-text-scale, 1));
+}
+
+html.okt-theme[data-okt-text-scale]
+  :is(.task-time, .task-addedToColumn, .task-createdDate, .task-customField, .task-dueDates) {
+  font-size: calc(10px * var(--okt-text-scale, 1));
+}
+
+html.okt-theme[data-okt-text-scale] .columnHeader-name {
+  font-size: calc(14px * var(--okt-text-scale, 1));
+}
+
+/* ── Color stripe ──────────────────────────────────────────────────────── */
+
+html.okt-theme[data-okt-stripe='thick'] .task {
+  border-left-width: 7px;
+}
+
+html.okt-theme[data-okt-stripe='top'] .task,
+html.okt-theme[data-okt-stripe='top'] .task:hover,
+html.okt-theme[data-okt-stripe='top'] .task--selectedByTimer.task {
+  border-left: 1px solid var(--okt-line);
+  border-top: 4px solid var(--okt-task, #94a3b8);
+}
+
+html.okt-theme[data-okt-stripe='top'] .task:hover {
+  border-color: color-mix(in srgb, var(--okt-task, #94a3b8) 45%, var(--okt-line));
+  border-top-color: var(--okt-task, #94a3b8);
+}
+
+html.okt-theme[data-okt-stripe='none'] .task,
+html.okt-theme[data-okt-stripe='none'] .task--selectedByTimer.task {
+  border-left: 1px solid var(--okt-line);
+}
+
+html.okt-theme[data-okt-stripe='none'] .task:hover {
+  border-left-color: color-mix(in srgb, var(--okt-task, #94a3b8) 45%, var(--okt-line));
+}
+
+/* ── Shadows ───────────────────────────────────────────────────────────── */
+
+html.okt-theme[data-okt-shadows='none'] .task {
+  box-shadow: none;
+}
+
+html.okt-theme[data-okt-shadows='none'] .task:hover {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--okt-task, #94a3b8) 35%, transparent);
+}
+
+html.okt-theme[data-okt-shadows='strong'] .task {
+  box-shadow: var(--okt-shadow-md);
+}
+
+html.okt-theme[data-okt-shadows='strong'] .task:hover {
+  box-shadow: var(--okt-shadow-lg);
+  transform: translateY(-1px);
+}
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+
+html.okt-theme[data-okt-header='solid'] {
+  --okt-header-bg: var(--okt-accent-strong);
+}
+
+html.okt-theme[data-okt-header='solid'][data-okt-theme-mode='dark'] {
+  --okt-header-bg: color-mix(in srgb, var(--okt-accent) 32%, var(--okt-bg));
+}
+
+/* ── Board background ──────────────────────────────────────────────────── */
+
+html.okt-theme[data-okt-bg='accent'] #board-wrapper {
+  background-color: color-mix(in srgb, var(--okt-accent) 9%, var(--okt-bg)) !important;
+}
+
+html.okt-theme[data-okt-bg='dots'] #board-wrapper {
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in srgb, var(--okt-text) 16%, transparent) 1px,
+    transparent 0
+  );
+  background-size: 18px 18px;
+  background-attachment: local;
+}
+
+html.okt-theme[data-okt-bg='grid'] #board-wrapper {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--okt-text) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--okt-text) 7%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-attachment: local;
+}
+
+/* ── Motion ────────────────────────────────────────────────────────────── */
+
+html.okt-theme[data-okt-motion='off'] *,
+html.okt-theme[data-okt-motion='off'] *::before,
+html.okt-theme[data-okt-motion='off'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

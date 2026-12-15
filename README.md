@@ -157,6 +157,16 @@ Modern restyle of KanbanFlow, toggled from Options (disabled by default). No cre
 - **Color de acento**: preset swatches (índigo, azul, verde azulado, esmeralda, violeta, rosa, naranja, pizarra) or **any color** via the picker / hex box — used for the top header, the task selected in the timer, add-task buttons, selection and menus. A darker variant is derived automatically so white text on the header / timer keeps WCAG AA contrast (4.5:1), even for light picks like yellow
 - **Tarjetas compactas**: tighter cards to fit more tasks on screen
 - **Columnas en tarjetas** (on by default): each column is a rounded panel (header + its cells in every swimlane) separated from the others, Trello-like; swimlanes split the panel with a hairline and the swimlane names sit on the board background
+- **Fuente**: *Sistema* (KanbanFlow's), *Redondeada*, *Humanista*, *Serif* or *Monoespaciada*, from fonts installed on the computer (code keeps its monospace font)
+- **Tamaño del texto**: 90 %, 100 %, 110 % or 125 % for card names, labels, card details and column headers
+- **Esquinas**: *Rectas*, *Suaves*, *Redondeadas* (default) or *Muy redondeadas*, for cards and columns
+- **Color de la tarea en la tarjeta**: how much the task color tints the card: the style's own, none, medium or strong
+- **Franja de color**: left (default), thick left, top, or none (tint only)
+- **Sombras de las tarjetas**: soft (default), none (flat cards) or strong (lift on hover)
+- **Cabecera**: accent gradient (default) or solid accent
+- **Fondo del tablero**: the style's plain color, tinted with the accent, dots or grid
+- **Separación entre columnas** (with *Columnas en tarjetas*): narrow, normal or wide
+- **Animaciones** (on by default): turn off to drop transitions and animations on the page, those of the other tools included
 - **Comentarios en tarjetas** (on by default): each task comment is one card (avatar, author, date, text and reactions together) instead of a loose header plus a speech bubble; your own comments get an accent edge, and the react / more buttons show on hover
 - Cards become white (or dark) surfaces with a colored left stripe and a soft tint of the task color, rounded corners and hover elevation; labels are pills; dashed separators become hairlines; the column task count is a pill
 - KanbanFlow already exposes its board palette as `--board-*` CSS variables, so the theme remaps those and only restyles components where variables are not enough. Every rule is scoped under `html.okt-theme`, so disabling the tool restores the original look instantly

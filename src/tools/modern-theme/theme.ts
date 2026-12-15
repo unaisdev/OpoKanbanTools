@@ -2,11 +2,13 @@ import { accentStrong, normalizeHex } from '@/src/core/color';
 import { getBoardData, getCurrentUserId } from '@/src/inject/boardData';
 import { watchElements } from '@/src/inject/domWatcher';
 import boardCss from './theme.css?inline';
+import customCss from './custom.css?inline';
 import palettesCss from './palettes.css?inline';
 import taskDialogCss from './taskDialog.css?inline';
 
-// Palettes last: they override the base light / dark tokens.
-const themeCss = `${boardCss}\n${taskDialogCss}\n${palettesCss}`;
+// Palettes override the base light / dark tokens; the personalization
+// options (custom.css) come last so they win over a palette.
+const themeCss = `${boardCss}\n${taskDialogCss}\n${palettesCss}\n${customCss}`;
 
 export const THEME_MODES = ['auto', 'light', 'dark'] as const;
 
@@ -47,6 +49,95 @@ const LEGACY_ACCENTS: Record<string, string> = {
   orange: '#f97316',
 };
 
+/**
+ * Personalization options: `value` is stored in Options, the first entry is
+ * the default. Exported for the Options fields (index.ts).
+ */
+export const THEME_FONTS = [
+  { value: 'system', label: 'Sistema (la de KanbanFlow)' },
+  { value: 'rounded', label: 'Redondeada' },
+  { value: 'humanist', label: 'Humanista' },
+  { value: 'serif', label: 'Serif' },
+  { value: 'mono', label: 'Monoespaciada' },
+] as const;
+
+export const THEME_TEXT_SCALES = [
+  { value: '100', label: 'Normal' },
+  { value: '90', label: 'Pequeño (90 %)' },
+  { value: '110', label: 'Grande (110 %)' },
+  { value: '125', label: 'Muy grande (125 %)' },
+] as const;
+
+export const THEME_RADII = [
+  { value: 'round', label: 'Redondeadas' },
+  { value: 'square', label: 'Rectas' },
+  { value: 'soft', label: 'Suaves' },
+  { value: 'extra', label: 'Muy redondeadas' },
+] as const;
+
+export const THEME_TINTS = [
+  { value: 'palette', label: 'Suave (el del estilo)' },
+  { value: 'none', label: 'Sin tinte (tarjeta neutra)' },
+  { value: 'medium', label: 'Medio' },
+  { value: 'strong', label: 'Intenso' },
+] as const;
+
+export const THEME_STRIPES = [
+  { value: 'left', label: 'A la izquierda' },
+  { value: 'thick', label: 'A la izquierda, gruesa' },
+  { value: 'top', label: 'Arriba' },
+  { value: 'none', label: 'Sin franja' },
+] as const;
+
+export const THEME_SHADOWS = [
+  { value: 'soft', label: 'Suaves' },
+  { value: 'none', label: 'Sin sombra (planas)' },
+  { value: 'strong', label: 'Marcadas' },
+] as const;
+
+export const THEME_HEADERS = [
+  { value: 'gradient', label: 'Degradado del acento' },
+  { value: 'solid', label: 'Color de acento liso' },
+] as const;
+
+export const THEME_BACKGROUNDS = [
+  { value: 'plain', label: 'Liso (el del estilo)' },
+  { value: 'accent', label: 'Tintado con el acento' },
+  { value: 'dots', label: 'Puntos' },
+  { value: 'grid', label: 'Cuadrícula' },
+] as const;
+
+export const THEME_COLUMN_GAPS = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'narrow', label: 'Estrecha' },
+  { value: 'wide', label: 'Amplia' },
+] as const;
+
+type Choice<T extends readonly { value: string }[]> = T[number]['value'];
+
+const RADIUS_PX: Record<Choice<typeof THEME_RADII>, [card: number, column: number]> = {
+  round: [10, 14],
+  square: [3, 5],
+  soft: [6, 10],
+  extra: [16, 20],
+};
+
+const TINT: Record<Exclude<Choice<typeof THEME_TINTS>, 'palette'>, string> = {
+  none: '0%',
+  medium: '16%',
+  strong: '26%',
+};
+
+const COLUMN_GAP_PX: Record<Choice<typeof THEME_COLUMN_GAPS>, number> = {
+  normal: 12,
+  narrow: 6,
+  wide: 20,
+};
+
+function pick<T extends readonly { value: string }[]>(list: T, value: unknown): Choice<T> {
+  return (list.find((o) => o.value === value) ?? list[0]!).value as Choice<T>;
+}
+
 export type ThemeOptions = {
   mode: ThemeMode;
   palette: ThemePalette;
@@ -57,6 +148,16 @@ export type ThemeOptions = {
   commentCards: boolean;
   /** Board columns as rounded panels with gaps between them (Trello-like). */
   columnCards: boolean;
+  font: Choice<typeof THEME_FONTS>;
+  textScale: Choice<typeof THEME_TEXT_SCALES>;
+  radius: Choice<typeof THEME_RADII>;
+  tint: Choice<typeof THEME_TINTS>;
+  stripe: Choice<typeof THEME_STRIPES>;
+  shadows: Choice<typeof THEME_SHADOWS>;
+  header: Choice<typeof THEME_HEADERS>;
+  background: Choice<typeof THEME_BACKGROUNDS>;
+  columnGap: Choice<typeof THEME_COLUMN_GAPS>;
+  animations: boolean;
 };
 
 const ROOT_CLASS = 'okt-theme';
@@ -81,7 +182,59 @@ export function parseThemeOptions(
     compact: config.compact === true,
     commentCards: config.commentCards !== false,
     columnCards: config.columnCards !== false,
+    font: pick(THEME_FONTS, config.font),
+    textScale: pick(THEME_TEXT_SCALES, config.textScale),
+    radius: pick(THEME_RADII, config.radius),
+    tint: pick(THEME_TINTS, config.tint),
+    stripe: pick(THEME_STRIPES, config.stripe),
+    shadows: pick(THEME_SHADOWS, config.shadows),
+    header: pick(THEME_HEADERS, config.header),
+    background: pick(THEME_BACKGROUNDS, config.background),
+    columnGap: pick(THEME_COLUMN_GAPS, config.columnGap),
+    animations: config.animations !== false,
   };
+}
+
+/** Attributes set on <html> for the personalization options (custom.css). */
+const CUSTOM_ATTRS = [
+  'data-okt-font',
+  'data-okt-text-scale',
+  'data-okt-stripe',
+  'data-okt-shadows',
+  'data-okt-header',
+  'data-okt-bg',
+  'data-okt-motion',
+] as const;
+
+/** Custom properties set inline on <html> (they beat any palette). */
+const CUSTOM_PROPS = [
+  '--okt-radius',
+  '--okt-column-radius',
+  '--okt-tint',
+  '--okt-column-gap',
+  '--okt-text-scale',
+] as const;
+
+function applyCustomization(root: HTMLElement, options: ThemeOptions): void {
+  const attr = (name: (typeof CUSTOM_ATTRS)[number], value: string | null) => {
+    if (value === null) root.removeAttribute(name);
+    else root.setAttribute(name, value);
+  };
+  attr('data-okt-font', options.font === 'system' ? null : options.font);
+  attr('data-okt-text-scale', options.textScale === '100' ? null : '');
+  attr('data-okt-stripe', options.stripe === 'left' ? null : options.stripe);
+  attr('data-okt-shadows', options.shadows === 'soft' ? null : options.shadows);
+  attr('data-okt-header', options.header === 'gradient' ? null : options.header);
+  attr('data-okt-bg', options.background === 'plain' ? null : options.background);
+  attr('data-okt-motion', options.animations ? null : 'off');
+
+  const [card, column] = RADIUS_PX[options.radius];
+  root.style.setProperty('--okt-radius', `${card}px`);
+  root.style.setProperty('--okt-column-radius', `${column}px`);
+  root.style.setProperty('--okt-column-gap', `${COLUMN_GAP_PX[options.columnGap]}px`);
+  if (options.tint === 'palette') root.style.removeProperty('--okt-tint');
+  else root.style.setProperty('--okt-tint', TINT[options.tint]);
+  root.style.setProperty('--okt-text-scale', String(Number(options.textScale) / 100));
 }
 
 /**
@@ -114,6 +267,7 @@ export function mountModernTheme(options: ThemeOptions): () => void {
   // variant is darkened until white text on it stays readable (header, timer).
   root.style.setProperty('--okt-accent', options.accent);
   root.style.setProperty('--okt-accent-strong', accentStrong(options.accent));
+  applyCustomization(root, options);
   applyMode();
 
   if (options.mode === 'auto') media.addEventListener('change', applyMode);
@@ -127,6 +281,8 @@ export function mountModernTheme(options: ThemeOptions): () => void {
     root.classList.remove(ROOT_CLASS);
     root.style.removeProperty('--okt-accent');
     root.style.removeProperty('--okt-accent-strong');
+    for (const name of CUSTOM_ATTRS) root.removeAttribute(name);
+    for (const name of CUSTOM_PROPS) root.style.removeProperty(name);
     delete root.dataset.oktThemeMode;
     delete root.dataset.oktDensity;
     delete root.dataset.oktPalette;
