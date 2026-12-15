@@ -10,6 +10,8 @@ import './stale-tasks';
 import './fire-alert';
 import './focus-mode';
 import './my-day';
+import './daily-mode';
+import './bookmarks';
 import './quick-search';
 import './task-notifications';
 import './okr-tasks';

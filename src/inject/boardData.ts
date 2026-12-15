@@ -19,6 +19,8 @@ export type BoardTask = {
   columnId: string;
   /** ms since epoch when the task entered its column (at page load). */
   columnAddedAt: number | null;
+  /** ms since epoch when the task was created. */
+  createdAt: number | null;
   /** Custom field values keyed by field name (e.g. `Link PR`). */
   customFields: Record<string, string>;
   memberIds: string[];
@@ -97,6 +99,7 @@ type RawBootstrap = {
       _id?: string;
       columnId?: string;
       columnAddTimestamp?: string | number;
+      createdTimestamp?: string | number;
       customFields?: Array<{ customFieldId?: string; value?: unknown }>;
       members?: Array<{ userId?: string }>;
       description?: string;
@@ -153,6 +156,7 @@ function build(raw: RawBootstrap): BoardData {
         id: t._id,
         columnId: t.columnId,
         columnAddedAt: toTimestamp(t.columnAddTimestamp),
+        createdAt: toTimestamp(t.createdTimestamp),
         customFields,
         memberIds: (t.members ?? [])
           .map((m) => m.userId)

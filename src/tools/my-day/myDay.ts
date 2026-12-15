@@ -5,6 +5,7 @@ import {
   getCurrentUserId,
   type TimeSegment,
 } from '@/src/inject/boardData';
+import { dayKey, doneGroupDay, startOfDay } from '@/src/inject/cardDates';
 import { mountStyle, watchElements } from '@/src/inject/domWatcher';
 import { membersOf } from '../estimate-summary/estimateSummary';
 import css from './myDay.css?inline';
@@ -35,16 +36,6 @@ type Group = { column: string; items: Item[] };
 
 const calendarIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 15 2 2 4-4"/></svg>`;
 
-function startOfDay(now: Date): number {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-}
-
-function dayKey(date: Date): string {
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${m}-${d}`;
-}
-
 /** Seconds → `3h 05m` / `25m`. */
 function durationText(seconds: number): string {
   const total = Math.max(0, Math.round(seconds / 60));
@@ -59,22 +50,6 @@ function clockSeconds(text: string): number | null {
   const parts = text.trim().split(':').map(Number);
   if (parts.length < 2 || parts.some((n) => !Number.isFinite(n))) return null;
   return parts.reduce((acc, n) => acc * 60 + n, 0);
-}
-
-/** Done group label of a card (`Today`, `Wednesday, 9 December`) as a day. */
-function groupDay(card: HTMLElement, now: Date): string | null {
-  const label = card.closest('.task-group')?.querySelector(':scope > .task-groupLabel');
-  if (!label) return null;
-  const text = Array.from(label.childNodes)
-    .filter((n) => n.nodeType === Node.TEXT_NODE)
-    .map((n) => n.textContent ?? '')
-    .join('')
-    .trim()
-    .toLowerCase();
-  if (text === 'today') return dayKey(now);
-  if (text === 'yesterday') return dayKey(new Date(now.getTime() - 86_400_000));
-  const date = new Date(`${text.replace(/^[a-z]+,\s*/, '')} ${now.getFullYear()}`);
-  return Number.isNaN(date.getTime()) ? null : dayKey(date);
 }
 
 /**
@@ -175,7 +150,7 @@ export function mountMyDay(options: MyDayOptions): () => void {
         running: tracker.runningTask === id && tracker.since !== null,
       };
       if (options.doneColumns.has(key)) {
-        if (groupDay(card, now) === today) finished.push(item);
+        if (doneGroupDay(card, now) === today) finished.push(item);
         continue;
       }
       if (options.hideColumns.has(key)) continue;

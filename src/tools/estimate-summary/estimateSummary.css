@@ -196,18 +196,18 @@ button.okt-est__chip:focus-visible {
   opacity: 0.55;
 }
 
-html[data-okt-est-filter] .task[data-taskid]:not([data-okt-est-hl]) {
+html[data-okt-est-filter]:not([data-okt-daily]) .task[data-taskid]:not([data-okt-est-hl]) {
   opacity: 0.28;
   filter: saturate(0.3);
   transition: opacity 0.15s ease, filter 0.15s ease;
 }
 
-html[data-okt-est-filter] .task[data-taskid]:not([data-okt-est-hl]):hover {
+html[data-okt-est-filter]:not([data-okt-daily]) .task[data-taskid]:not([data-okt-est-hl]):hover {
   opacity: 0.85;
   filter: none;
 }
 
-html[data-okt-est-filter] .task[data-okt-est-hl] {
+html[data-okt-est-filter]:not([data-okt-daily]) .task[data-okt-est-hl] {
   box-shadow: 0 0 0 2px var(--okt-accent, #6366f1), var(--okt-shadow-md, 0 4px 12px rgba(0, 0, 0, 0.15)) !important;
 }
 
