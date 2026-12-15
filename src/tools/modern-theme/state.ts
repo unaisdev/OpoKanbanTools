@@ -1,5 +1,6 @@
 import { accentStrong, luminance } from '@/src/core/color';
 import {
+  FONT_STACKS,
   boardThemeFor,
   inDarkHours,
   normalizeName,
@@ -81,6 +82,7 @@ export const THEME_PROPS = [
   '--okt-text-scale',
   '--okt-bgimg-opacity',
   '--okt-bgimg-blur',
+  '--okt-font',
   ...CUSTOM_TOKENS,
 ] as const;
 
@@ -151,6 +153,7 @@ export function themeState(o: ThemeOptions, ctx: ThemeContext): ThemeState {
     '--okt-text-scale': String(Number(o.textScale) / 100),
     '--okt-bgimg-opacity': o.bgImage ? String(Number(o.bgImageOpacity) / 100) : null,
     '--okt-bgimg-blur': o.bgImage ? `${o.bgImageBlur}px` : null,
+    '--okt-font': o.font === 'custom' ? o.customFont : (FONT_STACKS[o.font] ?? null),
   };
   const custom = palette === 'custom' ? customTokens(o, dark) : null;
   for (const token of CUSTOM_TOKENS) props[token] = custom?.[token] ?? null;
@@ -160,7 +163,8 @@ export function themeState(o: ThemeOptions, ctx: ThemeContext): ThemeState {
     'data-okt-density': o.compact ? 'compact' : 'comfortable',
     'data-okt-palette': palette,
     'data-okt-columns': o.columnCards ? 'cards' : null,
-    'data-okt-font': o.font === 'system' ? null : o.font,
+    'data-okt-font':
+      o.font === 'system' || (o.font === 'custom' && !o.customFont) ? null : o.font,
     'data-okt-text-scale': o.textScale === '100' ? null : '',
     'data-okt-stripe': o.stripe === 'left' ? null : o.stripe,
     'data-okt-shadows': o.shadows === 'soft' ? null : o.shadows,

@@ -138,3 +138,7 @@
 .message[data-tone='bad'] {
   color: #a3221b;
 }
+
+.hint[data-tone='warn'] {
+  color: #8a5300;
+}

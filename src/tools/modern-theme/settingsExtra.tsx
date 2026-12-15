@@ -2,7 +2,13 @@ import { useMemo, useRef, useState } from 'react';
 import { accentStrong, contrastRatio } from '@/src/core/color';
 import type { ToolSettingsExtraProps } from '@/src/core/types';
 import { THEME_CONFIG_KEYS } from './fields';
-import { normalizeName, parseThemeOptions, type ThemeOptions } from './options';
+import {
+  FONT_STACKS,
+  THEME_FONTS,
+  normalizeName,
+  parseThemeOptions,
+  type ThemeOptions,
+} from './options';
 import { columnCss, themeState } from './state';
 import { themeCss } from './theme';
 import styles from './settingsExtra.module.css';
@@ -140,6 +146,56 @@ export function previewDocument(options: ThemeOptions, systemDark: boolean): str
 </body></html>`;
 }
 
+// ── Installed font ──────────────────────────────────────────────────────────
+
+const FONT_PROBE = 'mmmmmmmmmmlli1WQ@#ÁÑ';
+
+/** Whether `family` is installed: its text width differs from a generic font. */
+function hasFont(ctx: CanvasRenderingContext2D, family: string): boolean {
+  return (['monospace', 'serif', 'sans-serif'] as const).some((generic) => {
+    ctx.font = `40px ${generic}`;
+    const base = ctx.measureText(FONT_PROBE).width;
+    ctx.font = `40px "${family}", ${generic}`;
+    return ctx.measureText(FONT_PROBE).width !== base;
+  });
+}
+
+/** First family of a stack installed on this computer, or null. */
+function installedFont(stack: string): string | null {
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return null;
+  for (const [, family] of stack.matchAll(/'([^']+)'/g)) {
+    if (family && hasFont(ctx, family)) return family;
+  }
+  return null;
+}
+
+function FontNote({ options }: { options: ThemeOptions }) {
+  const stack = options.font === 'custom' ? options.customFont : FONT_STACKS[options.font];
+  const found = useMemo(() => (stack ? installedFont(stack) : null), [stack]);
+  if (options.font === 'system') return null;
+  if (!stack) {
+    return <p className={styles.hint}>Escribe el nombre de la fuente en «Otra fuente instalada».</p>;
+  }
+  const label = THEME_FONTS.find((f) => f.value === options.font)?.label.split(' — ')[0];
+  return (
+    <p className={styles.hint} data-tone={found ? 'ok' : 'warn'}>
+      {found ? (
+        <>
+          Fuente en este equipo: <strong style={{ fontFamily: `'${found}'` }}>{found}</strong>
+        </>
+      ) : (
+        <>
+          {options.font === 'custom'
+            ? 'Esa fuente no está instalada en este equipo (revisa el nombre)'
+            : `Ninguna fuente de «${label}» está instalada en este equipo`}
+          : se usa la genérica del navegador.
+        </>
+      )}
+    </p>
+  );
+}
+
 // ── Contrast check ──────────────────────────────────────────────────────────
 
 function ContrastRow({ label, a, b }: { label: string; a: string; b: string }) {
@@ -266,6 +322,7 @@ export function ThemeSettingsExtra({ config, disabled, onConfigChange }: ToolSet
         {options.mode === 'auto' ? ` (modo ${systemDark ? 'oscuro' : 'claro'} del sistema)` : ''}. El
         modo presentación y el tema por tablero solo se ven en KanbanFlow.
       </p>
+      <FontNote options={options} />
       <iframe className={styles.preview} title="Vista previa del tema" srcDoc={srcDoc} sandbox="" />
 
       <h4 className={styles.heading}>Contraste</h4>

@@ -4,7 +4,8 @@
  * Loaded after palettes.css, so these rules win over a palette at the same
  * specificity. Numeric values (radius, tint, column gap, text scale) are set
  * inline on <html> by theme.ts; the rest are attributes on <html>:
- *   data-okt-font       = rounded | humanist | serif | mono   (absent: system)
+ *   data-okt-font       = font stack name, or custom (--okt-font inline)
+ *                         (absent: system)
  *   data-okt-text-scale = present when the text size is not 100 %
  *   data-okt-stripe     = thick | top | none                  (absent: left)
  *   data-okt-shadows    = none | strong                       (absent: soft)
@@ -15,21 +16,7 @@
 
 /* ── Font ──────────────────────────────────────────────────────────────── */
 
-html.okt-theme[data-okt-font='rounded'] {
-  --okt-font: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Varela Round', system-ui, sans-serif;
-}
-
-html.okt-theme[data-okt-font='humanist'] {
-  --okt-font: 'Seravek', 'Gill Sans Nova', 'Ubuntu', 'Calibri', 'DejaVu Sans', source-sans-pro, sans-serif;
-}
-
-html.okt-theme[data-okt-font='serif'] {
-  --okt-font: ui-serif, 'Iowan Old Style', 'Charter', 'Georgia', 'Cambria', serif;
-}
-
-html.okt-theme[data-okt-font='mono'] {
-  --okt-font: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Code', 'Menlo', 'Consolas', monospace;
-}
+/* The stacks (FONT_STACKS in options.ts) are set inline as --okt-font. */
 
 /* Code keeps its monospace font; icons are background images, untouched. */
 html.okt-theme[data-okt-font] body,

@@ -42,12 +42,29 @@ export const ACCENT_PRESETS = [
 
 export const DEFAULT_ACCENT = ACCENT_PRESETS[0].value;
 
+/**
+ * Font stacks of fonts installed with macOS, Windows or Linux (KanbanFlow's
+ * CSP blocks web fonts): each lists several families, the first one found
+ * is used. The stacks are in FONT_STACKS.
+ */
 export const THEME_FONTS = [
   { value: 'system', label: 'Sistema (la de KanbanFlow)' },
-  { value: 'rounded', label: 'Redondeada' },
-  { value: 'humanist', label: 'Humanista' },
-  { value: 'serif', label: 'Serif' },
-  { value: 'mono', label: 'Monoespaciada' },
+  { value: 'neogrotesque', label: 'Neogrotesca — Helvetica Neue, Inter, Roboto, Arial' },
+  { value: 'humanist', label: 'Humanista — Seravek, Gill Sans, Calibri, Ubuntu' },
+  { value: 'geometric', label: 'Geométrica — Avenir, Montserrat, Century Gothic' },
+  { value: 'classical', label: 'Clásica — Optima, Candara' },
+  { value: 'rounded', label: 'Redondeada — SF Pro Rounded, Nunito' },
+  { value: 'legible', label: 'Muy legible — Atkinson Hyperlegible, Verdana, Tahoma' },
+  { value: 'condensed', label: 'Condensada — DIN, Bahnschrift, Avenir Next Condensed (cabe más texto)' },
+  { value: 'serif', label: 'Serif — New York, Iowan, Georgia' },
+  { value: 'transitional', label: 'Serif de lectura — Charter, Sitka, Cambria' },
+  { value: 'oldstyle', label: 'Serif antigua — Palatino, Book Antiqua' },
+  { value: 'didone', label: 'Didona — Didot, Bodoni (elegante, mejor en grande)' },
+  { value: 'slab', label: 'Slab — Rockwell, Roboto Slab, American Typewriter' },
+  { value: 'mono', label: 'Monoespaciada — SF Mono, JetBrains Mono, Consolas' },
+  { value: 'typewriter', label: 'Máquina de escribir — Courier' },
+  { value: 'handwritten', label: 'Manuscrita — Bradley Hand, Segoe Print' },
+  { value: 'custom', label: 'Otra fuente instalada (escribe su nombre abajo)' },
 ] as const;
 
 export const THEME_TEXT_SCALES = [
@@ -187,6 +204,40 @@ export const DEFAULT_COLUMN_COLORS = [
 
 export const DEFAULT_LANE_COLORS = 'Fuegos = #ef4444';
 
+/** CSS font-family stack of each font option (after modernfontstacks.com). */
+export const FONT_STACKS: Record<string, string> = {
+  neogrotesque:
+    "'Inter', 'Helvetica Neue', 'Roboto', 'Arial Nova', 'Nimbus Sans', 'Arial', sans-serif",
+  humanist:
+    "'Seravek', 'Gill Sans Nova', 'Ubuntu', 'Calibri', 'DejaVu Sans', source-sans-pro, sans-serif",
+  geometric:
+    "'Avenir Next', 'Avenir', 'Montserrat', 'Century Gothic', 'Corbel', 'URW Gothic', source-sans-pro, sans-serif",
+  classical:
+    "'Optima', 'Candara', 'Noto Sans', source-sans-pro, sans-serif",
+  rounded:
+    "ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', 'Quicksand', 'Comfortaa', 'Manjari', 'Nunito', 'Varela Round', 'Arial Rounded MT', 'Arial Rounded MT Bold', 'Calibri', source-sans-pro, sans-serif",
+  legible:
+    "'Atkinson Hyperlegible', 'Atkinson Hyperlegible Next', 'Verdana', 'Tahoma', 'DejaVu Sans', sans-serif",
+  condensed:
+    "'DIN Alternate', 'Bahnschrift', 'DIN Condensed', 'Avenir Next Condensed', 'Roboto Condensed', 'Franklin Gothic Medium', 'Nimbus Sans Narrow', sans-serif-condensed, 'Arial Narrow', sans-serif",
+  serif:
+    "ui-serif, 'Iowan Old Style', 'Charter', 'Georgia', 'Cambria', serif",
+  transitional:
+    "'Charter', 'Bitstream Charter', 'Sitka Text', 'Cambria', 'Source Serif Pro', serif",
+  oldstyle:
+    "'Palatino', 'Palatino Linotype', 'Book Antiqua', 'URW Palladio L', 'P052', 'Iowan Old Style', serif",
+  didone:
+    "'Didot', 'Bodoni 72', 'Bodoni MT', 'Noto Serif Display', 'URW Palladio L', 'P052', 'Sylfaen', serif",
+  slab:
+    "'Rockwell', 'Rockwell Nova', 'Roboto Slab', 'American Typewriter', 'DejaVu Serif', 'Sitka Small', serif",
+  mono:
+    "ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Code', 'Menlo', 'Consolas', 'DejaVu Sans Mono', monospace",
+  typewriter:
+    "'Courier Prime', 'Courier New', 'Courier', 'Nimbus Mono PS', monospace",
+  handwritten:
+    "'Bradley Hand', 'Segoe Print', 'Chalkboard SE', 'Comic Neue', 'Chilanka', 'Comic Sans MS', cursive",
+};
+
 type Choice<T extends readonly { value: string }[]> = T[number]['value'];
 
 export type ThemeMode = Choice<typeof THEME_MODES>;
@@ -218,6 +269,8 @@ export type ThemeOptions = {
   /** Board columns as rounded panels with gaps between them (Trello-like). */
   columnCards: boolean;
   font: Choice<typeof THEME_FONTS>;
+  /** CSS font-family list for the `custom` font, or null. */
+  customFont: string | null;
   textScale: Choice<typeof THEME_TEXT_SCALES>;
   radius: Choice<typeof THEME_RADII>;
   tint: Choice<typeof THEME_TINTS>;
@@ -338,6 +391,22 @@ export function parseTaskColors(value: unknown): Partial<Record<TaskColor, strin
   return out;
 }
 
+/**
+ * «Name, Other name» typed in Options → a safe CSS font-family list with a
+ * sans-serif fallback, or null. Only letters, digits, spaces, `-`, `_` and
+ * `.` are kept in each name (no quotes or CSS syntax can get through).
+ */
+export function parseFontList(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const names = value
+    .split(',')
+    .map((name) => name.replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .slice(0, 6);
+  if (!names.length) return null;
+  return `${names.map((name) => `'${name}'`).join(', ')}, system-ui, sans-serif`;
+}
+
 const hexOr = (value: unknown, fallback: string): string => normalizeHex(value) ?? fallback;
 
 export function parseThemeOptions(config: Record<string, unknown>): ThemeOptions {
@@ -360,6 +429,7 @@ export function parseThemeOptions(config: Record<string, unknown>): ThemeOptions
     commentCards: config.commentCards !== false,
     columnCards: config.columnCards !== false,
     font: pick(THEME_FONTS, config.font),
+    customFont: parseFontList(config.customFont),
     textScale: pick(THEME_TEXT_SCALES, config.textScale),
     radius: pick(THEME_RADII, config.radius),
     tint: pick(THEME_TINTS, config.tint),

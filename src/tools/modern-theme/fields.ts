@@ -140,8 +140,17 @@ export const SETTINGS_FIELDS: SettingsField[] = [
   select('font', 'Fuente', THEME_FONTS, {
     section: 'Tarjetas y texto',
     description:
-      'Tipo de letra de todo KanbanFlow (el código sigue en monoespaciada). Se usan fuentes instaladas: si falta una, el navegador elige la más parecida.',
+      'Tipo de letra de todo KanbanFlow (el código sigue en monoespaciada). Son fuentes instaladas en el equipo: cada opción prueba varias en orden y usa la primera que encuentre. La vista previa de abajo muestra cuál sale en este equipo.',
   }),
+  {
+    key: 'customFont',
+    label: 'Otra fuente instalada',
+    description:
+      'Con «Otra fuente instalada»: el nombre de la fuente tal como aparece en el sistema (Catálogo tipográfico en macOS). Varias separadas por comas: se usa la primera que exista.',
+    type: 'text',
+    placeholder: 'Inter, Fira Sans',
+    defaultValue: '',
+  },
   select('textScale', 'Tamaño del texto', THEME_TEXT_SCALES, {
     description: 'Nombre, etiquetas y datos de las tarjetas, y cabeceras de columna.',
   }),
