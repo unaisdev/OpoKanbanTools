@@ -296,9 +296,25 @@ html.okt-quiet-menu .menu-wrapper {
 }
 
 /* Round buttons next to the open task's close (X) button (inject/taskHeader.ts). */
-/* Title wraps before the header buttons (width set by taskHeader.ts). */
+/*
+ * Only the title lines beside the header buttons are shortened: a float as
+ * wide and as tall as the button row (sizes set by taskHeader.ts), so a long
+ * title uses the full width below it.
+ */
 .taskDetails-main[data-okt-headbtns] .taskDetails-name {
-  padding-right: var(--okt-task-name-pad) !important;
+  padding-right: 0 !important;
+}
+
+.taskDetails-main[data-okt-headbtns] .taskDetails-name::before {
+  content: '';
+  float: right;
+  width: var(--okt-task-name-pad);
+  height: var(--okt-task-name-pad-h, 1lh);
+}
+
+/* Editing the title: its input spans the full width, under the row. */
+.taskDetails-main:has(.taskDetails-editNameInput) > .okt-task-headbtn {
+  visibility: hidden;
 }
 
 .okt-task-headbtn {
