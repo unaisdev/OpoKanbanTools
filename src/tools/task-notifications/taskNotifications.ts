@@ -6,6 +6,7 @@ import {
   swallowCardEvents,
   watchElements,
 } from '@/src/inject/domWatcher';
+import { isPollingTab, onPollingTab } from '@/src/inject/pollingTab';
 import { scrapeTaskContext } from '@/src/inject/taskParser';
 import css from './taskNotifications.css?inline';
 
@@ -13,7 +14,8 @@ const CARD_SELECTOR = '.task[data-taskid]';
 const BADGE_CLASS = 'okt-notif';
 const SEEN_KEY = 'okt-notif-seen';
 const SEEN_TTL_MS = 30 * 86_400_000;
-const POLL_MS = 60_000;
+/** Unread count check; only the polling tab does it (see `pollingTab.ts`). */
+const POLL_MS = 3 * 60_000;
 const MAX_PAGES = 4;
 
 export type TaskNotificationsOptions = {
@@ -262,7 +264,7 @@ export function mountTaskNotifications(options: TaskNotificationsOptions): () =>
   };
 
   const onVisible = (): void => {
-    if (!document.hidden) void refresh();
+    if (!document.hidden && isPollingTab()) void refresh();
   };
 
   const unwatchCards = watchElements(CARD_SELECTOR, decorate);
@@ -276,12 +278,16 @@ export function mountTaskNotifications(options: TaskNotificationsOptions): () =>
     }
   };
   document.addEventListener('click', onClick, true);
-  const timer = window.setInterval(() => void refresh(), POLL_MS);
+  const timer = window.setInterval(() => {
+    if (isPollingTab()) void refresh();
+  }, POLL_MS);
+  const offPolling = onPollingTab(() => void refresh());
   void refresh(true);
 
   return () => {
     stopped = true;
     window.clearInterval(timer);
+    offPolling();
     document.removeEventListener('visibilitychange', onVisible);
     document.removeEventListener('click', onClick, true);
     unwatchCards();

@@ -9,6 +9,7 @@ import {
 } from '@/src/inject/domWatcher';
 import { collectLinkedPrs, requestPrStatuses, type LinkedPr } from '@/src/tools/pr-status/linked';
 import { prKey, type PrStatus } from '@/src/tools/pr-status/types';
+import { isPollingTab, onPollingTab } from '@/src/inject/pollingTab';
 import css from './prStack.css?inline';
 
 const CARD_SELECTOR = '.task[data-taskid]';
@@ -315,11 +316,13 @@ export function mountPrStack(options: PrStackOptions): () => void {
   const unwatch = watchElements(CARD_SELECTOR, onCards);
   void load();
   const interval = window.setInterval(() => {
-    if (document.visibilityState === 'visible') void load();
+    if (document.visibilityState === 'visible' && isPollingTab()) void load();
   }, REFRESH_MS);
+  const offPolling = onPollingTab(() => void load());
 
   return () => {
     disposed = true;
+    offPolling();
     window.clearInterval(interval);
     unwatch();
     removeStyle();

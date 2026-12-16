@@ -7,6 +7,7 @@ import {
   swallowCardEvents,
   watchElements,
 } from '@/src/inject/domWatcher';
+import { isPollingTab, onPollingTab } from '@/src/inject/pollingTab';
 import css from './prStatus.css?inline';
 import { collectLinkedPrs, requestPrStatuses } from './linked';
 import { prKey, type PrRef, type PrStatus } from './types';
@@ -120,7 +121,8 @@ export function mountPrStatus(options: PrStatusOptions): () => void {
 
     const key = prKey(pr);
     const entry = statuses.get(key);
-    if (!entry || Date.now() - entry.at > REFRESH_MS) enqueue(pr);
+    // A refresh is the polling tab's job; a first load is every tab's.
+    if (!entry || (Date.now() - entry.at > REFRESH_MS && isPollingTab())) enqueue(pr);
 
     const status = entry?.status;
     let state = 'loading';
@@ -198,9 +200,11 @@ export function mountPrStatus(options: PrStatusOptions): () => void {
     if (document.visibilityState === 'visible') rescan(onCards);
   };
   document.addEventListener('visibilitychange', onVisible);
+  const offPolling = onPollingTab(() => rescan(onCards));
 
   return () => {
     disposed = true;
+    offPolling();
     window.clearTimeout(requestTimer);
     window.clearInterval(interval);
     document.removeEventListener('visibilitychange', onVisible);

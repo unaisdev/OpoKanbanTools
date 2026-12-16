@@ -9,6 +9,7 @@ import {
 } from '@/src/inject/domWatcher';
 import { scrapeTaskContext } from '@/src/inject/taskParser';
 import { cleanBoardView, decorateBoardView } from './boardView';
+import { onPollingTab } from '@/src/inject/pollingTab';
 import { RelationStore, type Relation } from './relations';
 import {
   CHECK_ICON,
@@ -35,7 +36,8 @@ const SECTION_SELECTOR = '.taskDetails-relationsSection';
 const BADGE_SELECTOR = ':scope > .okt-card-badges > .okt-rel';
 const HL_ATTR = 'data-okt-rel-hl';
 const STATE_ATTR = 'data-okt-rel-state';
-const TTL_MS = 10 * 60_000;
+/** Lists are refreshed after 30 min (opening a task always reloads it). */
+const TTL_MS = 30 * 60_000;
 const REFRESH_MS = 5 * 60_000;
 const HIDE_DONE_KEY = 'okt-relations-hide-done';
 const HIDE_DONE_ATTR = 'data-okt-rel-hide-done';
@@ -548,9 +550,12 @@ export function mountTaskRelations(options: TaskRelationsOptions): () => void {
   const interval = window.setInterval(() => {
     if (document.visibilityState === 'visible') rescan(onCards);
   }, REFRESH_MS);
+  // This tab now does the refreshes (focused): catch up on stale lists.
+  const offPolling = onPollingTab(() => rescan(onCards));
 
   return () => {
     window.clearInterval(interval);
+    offPolling();
     document.removeEventListener('keydown', onKey);
     offChange();
     unwatchCards();

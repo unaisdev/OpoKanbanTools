@@ -1,3 +1,5 @@
+import { isPollingTab } from '@/src/inject/pollingTab';
+
 /**
  * KanbanFlow task relations ("Relates to", "Depends on", "Required by").
  *
@@ -46,6 +48,31 @@ const GAP_MS = 350;
 const BACKOFF_MS = 5000;
 const MAX_TRIES = 3;
 const KEEP_MS = 24 * 3_600_000;
+/**
+ * Most relation requests per hour in this browser (every tab and board
+ * together). A task opened by hand is always loaded.
+ */
+export const MAX_PER_HOUR = 200;
+const BUDGET_KEY = 'okt-relations-budget';
+
+/** Counts one request against the hourly budget; false when it is spent. */
+function spendBudget(always: boolean): boolean {
+  const hour = Math.floor(Date.now() / 3_600_000);
+  let used = 0;
+  try {
+    const raw = JSON.parse(localStorage.getItem(BUDGET_KEY) ?? 'null') as { hour?: number; used?: number } | null;
+    if (raw?.hour === hour && typeof raw.used === 'number') used = raw.used;
+  } catch {
+    // Unreadable: start the hour again.
+  }
+  if (!always && used >= MAX_PER_HOUR) return false;
+  try {
+    localStorage.setItem(BUDGET_KEY, JSON.stringify({ hour, used: used + 1 }));
+  } catch {
+    // Not counted.
+  }
+  return true;
+}
 
 /** Relations of `taskId` as KanbanFlow returns them, seen from that task. */
 export function normalize(taskId: string, raw: RawRelation[]): Relation[] {
@@ -83,6 +110,11 @@ export class RelationStore {
   private readonly data = new Map<string, Entry>();
   private readonly queue: string[] = [];
   private readonly queued = new Set<string>();
+  /** Queued by hand (a task opened, a relation changed): skip the limits. */
+  private readonly forced = new Set<string>();
+  private readonly onStorage = (e: StorageEvent) => {
+    if (e.key === this.storageKey && e.newValue) this.merge(e.newValue);
+  };
   private readonly listeners = new Set<(taskId: string) => void>();
   private running = false;
   private disposed = false;
@@ -101,6 +133,24 @@ export class RelationStore {
       }
     } catch {
       // Unreadable cache: start empty.
+    }
+    // Another tab (the one doing the refreshes) saved newer lists.
+    window.addEventListener('storage', this.onStorage);
+  }
+
+  private merge(text: string): void {
+    let saved: Record<string, Entry>;
+    try {
+      saved = JSON.parse(text) as Record<string, Entry>;
+    } catch {
+      return;
+    }
+    for (const [id, entry] of Object.entries(saved)) {
+      const mine = this.data.get(id);
+      if (!entry || !Array.isArray(entry.list) || (mine && mine.at >= entry.at)) continue;
+      const changed = JSON.stringify(mine?.list) !== JSON.stringify(entry.list);
+      this.data.set(id, entry);
+      if (changed) for (const listener of this.listeners) listener(id);
     }
   }
 
@@ -137,12 +187,23 @@ export class RelationStore {
     this.set(taskId, []);
   }
 
-  /** Queues the tasks that need a (re)load; `force` ignores the cache age. */
+  /**
+   * Queues the tasks that need a (re)load; `force` ignores the cache age and
+   * the limits. Without it: nothing while the tab is hidden, and refreshing a
+   * list already loaded is left to the polling tab (see `pollingTab.ts`).
+   */
   request(taskIds: string[], force = false): void {
+    if (!force && document.hidden) return;
+    let polling: boolean | null = null;
     for (const id of taskIds) {
       const entry = this.data.get(id);
       const fresh = entry && Date.now() - entry.at < this.ttl;
-      if ((fresh && !force) || this.queued.has(id)) continue;
+      if (!force) {
+        if (fresh) continue;
+        if (entry && !(polling ??= isPollingTab())) continue;
+      }
+      if (force) this.forced.add(id);
+      if (this.queued.has(id)) continue;
       this.queued.add(id);
       if (force) this.queue.unshift(id);
       else this.queue.push(id);
@@ -152,8 +213,10 @@ export class RelationStore {
 
   dispose(): void {
     this.disposed = true;
+    window.removeEventListener('storage', this.onStorage);
     this.queue.length = 0;
     this.queued.clear();
+    this.forced.clear();
     this.listeners.clear();
     if (this.saveTimer !== null) {
       window.clearTimeout(this.saveTimer);
@@ -167,6 +230,13 @@ export class RelationStore {
     try {
       while (!this.disposed && this.queue.length) {
         const id = this.queue.shift()!;
+        const forced = this.forced.delete(id);
+        if (!forced && (document.hidden || !spendBudget(false))) {
+          // Hidden, or the hourly budget is spent: the next scan asks again.
+          this.queued.delete(id);
+          continue;
+        }
+        if (forced) spendBudget(true);
         let list: Relation[] | null = null;
         for (let attempt = 1; attempt <= MAX_TRIES && !this.disposed; attempt++) {
           const res = await fetch(`/task/${encodeURIComponent(id)}/relations`, {

@@ -10,6 +10,7 @@ import {
 import { parseSentryIssues, scrapeTaskContext } from '@/src/inject/taskParser';
 import { sentryApi } from '../sentry-resolve/client';
 import type { SentryIssueDetails } from '../sentry-resolve/types';
+import { isPollingTab, onPollingTab } from '@/src/inject/pollingTab';
 import css from './sentryErrors.css?inline';
 
 const CARD_SELECTOR = '.task[data-taskid]';
@@ -117,7 +118,9 @@ export function mountSentryErrors(options: SentryErrorsOptions): () => void {
   const want = (ref: IssueRef): Entry | undefined => {
     const key = keyOf(ref);
     const entry = cache.get(key);
-    if ((!entry || Date.now() - entry.at > REFRESH_MS) && !queue.has(key)) {
+    // A refresh is the polling tab's job; a first load is every tab's.
+    const stale = !entry || (Date.now() - entry.at > REFRESH_MS && isPollingTab());
+    if (stale && !queue.has(key)) {
       queue.set(key, ref);
       pump();
     }
@@ -238,9 +241,11 @@ export function mountSentryErrors(options: SentryErrorsOptions): () => void {
   };
   const interval = window.setInterval(onVisible, REFRESH_MS);
   document.addEventListener('visibilitychange', onVisible);
+  const offPolling = onPollingTab(() => rescan(onCards));
 
   return () => {
     disposed = true;
+    offPolling();
     window.clearInterval(interval);
     document.removeEventListener('visibilitychange', onVisible);
     unwatchCards();
