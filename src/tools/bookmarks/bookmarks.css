@@ -322,6 +322,13 @@ html[data-okt-theme-mode='dark'] .okt-bm-panel {
   opacity: 0.5;
 }
 
+.okt-bm-note__emoji {
+  align-self: center;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+}
+
 .okt-bm-note__text {
   display: block;
   width: 100%;

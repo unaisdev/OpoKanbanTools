@@ -295,6 +295,11 @@ html.okt-quiet-menu .menu-wrapper {
   padding-right: 26px;
 }
 
+/* Emoji buttons other tools create show only while Selector de emoji is on. */
+html:not([data-okt-emoji]) .okt-emoji-btn {
+  display: none !important;
+}
+
 /* Round buttons next to the open task's close (X) button (inject/taskHeader.ts). */
 /*
  * Only the title lines beside the header buttons are shortened: a float as

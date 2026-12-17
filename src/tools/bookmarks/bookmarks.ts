@@ -14,6 +14,7 @@ import {
 import { scrapeTaskContext } from '@/src/inject/taskParser';
 import css from './bookmarks.css?inline';
 import { readBookmarks, updateBookmark, watchBookmarks, type Bookmark, type Bookmarks } from './store';
+import { createEmojiButton } from '@/src/tools/emoji-picker/picker';
 
 /**
  * Marcadores y notas: a star on each card to mark the tasks you want to come
@@ -251,11 +252,14 @@ export function mountBookmarks(options: BookmarkOptions): () => void {
     }
     if (!area) {
       const head = el('div', 'okt-bm-note__head');
+      area = el('textarea', 'okt-bm-note__text');
+      const noteArea = area;
       head.append(
         el('span', 'okt-bm-note__label', 'Nota privada'),
         el('span', 'okt-bm-note__hint', 'Solo la ves tú · se guarda en este navegador'),
+        // Shown while Selector de emoji is on.
+        createEmojiButton(() => noteArea, 'okt-bm-note__emoji'),
       );
-      area = el('textarea', 'okt-bm-note__text');
       area.rows = 2;
       area.placeholder = 'Apuntes, recordatorios, dudas… Nadie más la ve.';
       area.spellcheck = true;
