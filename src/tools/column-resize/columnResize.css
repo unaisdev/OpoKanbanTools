@@ -37,7 +37,8 @@ th.columnHeader > .okt-col-resize:focus-visible {
   outline: none;
 }
 
-th.columnHeader.column-collapsed > .okt-col-resize {
+th.columnHeader.column-collapsed > .okt-col-resize,
+th.columnHeader > .okt-col-resize[data-okt-col-last] {
   display: none;
 }
 

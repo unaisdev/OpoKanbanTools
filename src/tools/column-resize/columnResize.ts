@@ -4,10 +4,13 @@ import css from './columnResize.css?inline';
 const HEADER_SELECTOR = 'th.columnHeader[data-columnid]';
 const HANDLE_CLASS = 'okt-col-resize';
 const RESIZING_ATTR = 'data-okt-col-resizing';
+/** Marks the handle of the last open column, which has no neighbour to share with. */
+const LAST_ATTR = 'data-okt-col-last';
 const MIN_WIDTH = 120;
 const MAX_WIDTH = 1200;
 const KEY_STEP = 20;
 
+/** Width of each column in px when it was set; in "fill" mode only the ratios matter. */
 type Widths = Record<string, number>;
 
 function boardId(): string {
@@ -45,32 +48,65 @@ function save(widths: Widths): void {
   }
 }
 
+/** Open (not collapsed) column headers, in board order. */
+function openHeaders(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>(HEADER_SELECTOR)).filter(
+    (th) => !th.classList.contains('column-collapsed'),
+  );
+}
+
+/**
+ * KanbanFlow's "fixed columns" board setting: every column is 220 px and the
+ * board scrolls sideways. There the widths are plain pixels; otherwise the
+ * columns share the window and the widths are kept as proportions.
+ */
+function isFixedColumnsBoard(): boolean {
+  return Boolean(document.querySelector('#board-wrapper.board-wrapper-fixedColumns'));
+}
+
+function columnRule(id: string, width: string): string {
+  return `.board-table th.columnHeader[data-columnid="${CSS.escape(id)}"]:not(.column-collapsed) { width: ${width} !important; min-width: 0 !important; }`;
+}
+
 /**
  * The rules for the stored widths. KanbanFlow's board is a `table-layout:
- * fixed` table at 100% width that shares the space among its columns; once a
- * column has a width the table switches to `max-content`, so every column keeps
- * its own width (columns without one fall back to KanbanFlow's 220 px minimum)
- * and the board scrolls sideways when they add up to more than the window.
+ * fixed` table at 100% width that shares the space among its columns.
+ *
+ * - Normal board: every open column gets its share as a percentage (they add
+ *   up to 100%), so the board always fills the window and the cards reflow
+ *   while you drag. A column without a stored width (new, or just expanded)
+ *   gets the average share.
+ * - Fixed-columns board: pixel widths and a `max-content` table that scrolls.
  */
 function widthCss(widths: Widths): string {
-  const ids = Object.keys(widths);
-  if (!ids.length) return '';
-  const rules = ids.map(
-    (id) =>
-      `.board-table th.columnHeader[data-columnid="${CSS.escape(id)}"]:not(.column-collapsed) { width: ${widths[id]}px !important; min-width: 0 !important; }`,
-  );
-  rules.push(
-    '.board-table:not(.board-table--allColumnsCollapsed) { width: max-content !important; }',
-    '#board-wrapper { overflow-x: auto !important; }',
-  );
-  return rules.join('\n');
+  if (!Object.keys(widths).length) return '';
+  const open = openHeaders().map((th) => th.dataset.columnid!);
+  if (!open.length) return '';
+
+  if (isFixedColumnsBoard()) {
+    return [
+      ...open.filter((id) => widths[id] !== undefined).map((id) => columnRule(id, `${widths[id]}px`)),
+      '.board-table:not(.board-table--allColumnsCollapsed) { width: max-content !important; }',
+    ].join('\n');
+  }
+
+  const known = open.map((id) => widths[id]).filter((w): w is number => w !== undefined);
+  if (!known.length) return '';
+  const average = known.reduce((a, b) => a + b, 0) / known.length;
+  const shares = open.map((id) => widths[id] ?? average);
+  const total = shares.reduce((a, b) => a + b, 0);
+  return open
+    .map((id, i) => columnRule(id, `${(((shares[i] ?? average) / total) * 100).toFixed(4)}%`))
+    .join('\n');
 }
 
 /**
  * Lets you resize the board's columns by dragging the right edge of their
- * header. Widths are kept per board in the page's localStorage, so they are
- * back after a reload (and follow in other open tabs). Double-click an edge
- * to go back to KanbanFlow's automatic widths.
+ * header. On a normal board the edge moves width between the column and the
+ * next one, so the board keeps filling the window; on a fixed-columns board
+ * only the dragged column changes. Widths are kept per board in the page's
+ * localStorage, so they are back after a reload (and follow in other open
+ * tabs). Double-click an edge to go back to KanbanFlow's automatic widths.
  */
 export function mountColumnResize(): () => void {
   const removeStyle = mountStyle('column-resize-style', css);
@@ -79,25 +115,66 @@ export function mountColumnResize(): () => void {
   (document.head || document.documentElement).appendChild(widthStyle);
 
   let widths = load();
-  const apply = (): void => {
-    const text = widthCss(widths);
-    if (widthStyle.textContent !== text) widthStyle.textContent = text;
-  };
-  apply();
 
-  /** Freezes every open column at its current width (first resize on a board). */
-  const snapshot = (): void => {
+  const markLast = (): void => {
+    const fill = !isFixedColumnsBoard();
+    const open = openHeaders();
+    const last = open[open.length - 1];
     for (const th of document.querySelectorAll<HTMLElement>(HEADER_SELECTOR)) {
-      if (th.classList.contains('column-collapsed')) continue;
-      const id = th.dataset.columnid!;
-      if (widths[id] === undefined) widths[id] = clamp(th.getBoundingClientRect().width);
+      const handle = th.querySelector<HTMLElement>(`:scope > .${HANDLE_CLASS}`);
+      if (!handle) continue;
+      const isLast = fill && th === last;
+      if (handle.hasAttribute(LAST_ATTR) !== isLast) handle.toggleAttribute(LAST_ATTR, isLast);
     }
   };
 
-  const setWidth = (id: string, width: number, persist: boolean): void => {
-    widths = { ...widths, [id]: clamp(width) };
+  const apply = (): void => {
+    const text = widthCss(widths);
+    if (widthStyle.textContent !== text) widthStyle.textContent = text;
+    markLast();
+  };
+
+  /** Current widths of every open column, measured (start of a resize). */
+  const measure = (): Widths => {
+    const out: Widths = {};
+    for (const th of openHeaders()) out[th.dataset.columnid!] = th.getBoundingClientRect().width;
+    return out;
+  };
+
+  /** The open column right after `th`, which gives / takes the width. */
+  const nextOpen = (th: HTMLElement): HTMLElement | null => {
+    const open = openHeaders();
+    return open[open.indexOf(th) + 1] ?? null;
+  };
+
+  /**
+   * Moves the edge after column `id` by `dx` px from the `base` widths. On a
+   * normal board the next column absorbs the change (both stay ≥ MIN_WIDTH).
+   */
+  const resize = (base: Widths, th: HTMLElement, dx: number): void => {
+    const id = th.dataset.columnid!;
+    const next = isFixedColumnsBoard() ? null : nextOpen(th);
+    const out: Widths = { ...widths, ...base };
+    const own = base[id] ?? th.getBoundingClientRect().width;
+    if (next) {
+      const nid = next.dataset.columnid!;
+      const pair = own + (base[nid] ?? next.getBoundingClientRect().width);
+      const width = Math.min(pair - MIN_WIDTH, Math.max(MIN_WIDTH, own + dx));
+      out[id] = width;
+      out[nid] = pair - width;
+    } else if (isFixedColumnsBoard()) {
+      out[id] = clamp(own + dx);
+    } else {
+      return; // last column of a normal board: nothing to share with
+    }
+    widths = out;
     apply();
-    if (persist) save(widths);
+  };
+
+  const persist = (): void => {
+    const rounded: Widths = {};
+    for (const [id, w] of Object.entries(widths)) rounded[id] = clamp(w);
+    save(rounded);
   };
 
   const reset = (): void => {
@@ -106,6 +183,7 @@ export function mountColumnResize(): () => void {
     save(widths);
   };
 
+  /** Adds the edge handle to new headers; re-applies when columns change. */
   const decorate = (headers: HTMLElement[]): void => {
     for (const th of headers) {
       if (th.querySelector(`:scope > .${HANDLE_CLASS}`)) continue;
@@ -119,6 +197,23 @@ export function mountColumnResize(): () => void {
       handle.tabIndex = 0;
       th.appendChild(handle);
     }
+    watchHeaderRow();
+    apply();
+  };
+
+  /** Collapsing / expanding a column only toggles a class: watch for it. */
+  let classObserver: MutationObserver | null = null;
+  let observedRow: Element | null = null;
+  const watchHeaderRow = (): void => {
+    const row = document.querySelector(HEADER_SELECTOR)?.parentElement ?? null;
+    if (row === observedRow) return;
+    classObserver?.disconnect();
+    observedRow = row;
+    if (!row) return;
+    classObserver ??= new MutationObserver(apply);
+    classObserver.observe(row, { attributes: true, attributeFilter: ['class'], subtree: true });
+    const wrapper = document.querySelector('#board-wrapper');
+    if (wrapper) classObserver.observe(wrapper, { attributes: true, attributeFilter: ['class'] });
   };
 
   const headerOf = (target: EventTarget | null): HTMLElement | null => {
@@ -127,9 +222,9 @@ export function mountColumnResize(): () => void {
   };
 
   let drag: {
-    id: string;
+    th: HTMLElement;
     startX: number;
-    startWidth: number;
+    base: Widths;
     handle: HTMLElement;
     pointerId: number;
     moved: boolean;
@@ -141,10 +236,8 @@ export function mountColumnResize(): () => void {
     if (!th || th.classList.contains('column-collapsed')) return;
     e.preventDefault();
     e.stopPropagation();
-    const id = th.dataset.columnid!;
     const handle = e.target as HTMLElement;
-    const startWidth = widths[id] ?? th.getBoundingClientRect().width;
-    drag = { id, startX: e.clientX, startWidth, handle, pointerId: e.pointerId, moved: false };
+    drag = { th, startX: e.clientX, base: measure(), handle, pointerId: e.pointerId, moved: false };
     handle.setPointerCapture(e.pointerId);
     document.documentElement.setAttribute(RESIZING_ATTR, '');
   };
@@ -155,11 +248,8 @@ export function mountColumnResize(): () => void {
     const dx = e.clientX - drag.startX;
     // A click (or the first half of a double-click) must not freeze the widths.
     if (!drag.moved && Math.abs(dx) < 3) return;
-    if (!drag.moved) {
-      drag.moved = true;
-      snapshot();
-    }
-    setWidth(drag.id, drag.startWidth + dx, false);
+    drag.moved = true;
+    resize(drag.base, drag.th, dx);
   };
 
   const endDrag = (e: PointerEvent): void => {
@@ -168,7 +258,7 @@ export function mountColumnResize(): () => void {
     const { moved } = drag;
     drag = null;
     document.documentElement.removeAttribute(RESIZING_ATTR);
-    if (moved) save(widths);
+    if (moved) persist();
   };
 
   /** Keeps KanbanFlow from treating clicks on the edge as header clicks. */
@@ -186,13 +276,11 @@ export function mountColumnResize(): () => void {
   const onKeyDown = (e: KeyboardEvent): void => {
     const th = headerOf(e.target);
     if (!th || th.classList.contains('column-collapsed')) return;
-    const id = th.dataset.columnid!;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
       e.stopPropagation();
-      snapshot();
-      const current = widths[id] ?? th.getBoundingClientRect().width;
-      setWidth(id, current + (e.key === 'ArrowRight' ? KEY_STEP : -KEY_STEP), true);
+      resize(measure(), th, e.key === 'ArrowRight' ? KEY_STEP : -KEY_STEP);
+      persist();
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       e.stopPropagation();
@@ -217,6 +305,7 @@ export function mountColumnResize(): () => void {
   document.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('storage', onStorage);
   const unwatch = watchElements(HEADER_SELECTOR, decorate);
+  apply();
 
   return () => {
     document.removeEventListener('pointerdown', onPointerDown, true);
@@ -228,6 +317,7 @@ export function mountColumnResize(): () => void {
     document.removeEventListener('dblclick', onDoubleClick, true);
     document.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('storage', onStorage);
+    classObserver?.disconnect();
     unwatch();
     removeStyle();
     widthStyle.remove();
