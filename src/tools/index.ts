@@ -26,3 +26,4 @@ import './task-link';
 import './herdr-task';
 import './wysiwyg-editor';
 import './emoji-picker';
+import './column-resize';

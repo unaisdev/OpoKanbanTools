@@ -1,0 +1,48 @@
+/* Drag handle on the right edge of each column header (th is position: sticky). */
+th.columnHeader > .okt-col-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  z-index: 3;
+  touch-action: none;
+}
+
+th.columnHeader > .okt-col-resize::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  right: 2px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--okt-accent, #3b82f6);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+th.columnHeader:hover > .okt-col-resize::after {
+  opacity: 0.25;
+}
+
+th.columnHeader > .okt-col-resize:hover::after,
+th.columnHeader > .okt-col-resize:focus-visible::after,
+html[data-okt-col-resizing] th.columnHeader > .okt-col-resize::after {
+  opacity: 0.9;
+}
+
+th.columnHeader > .okt-col-resize:focus-visible {
+  outline: none;
+}
+
+th.columnHeader.column-collapsed > .okt-col-resize {
+  display: none;
+}
+
+html[data-okt-col-resizing],
+html[data-okt-col-resizing] * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
