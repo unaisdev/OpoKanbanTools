@@ -80,6 +80,18 @@ function parseSentryIssueUrl(
   return undefined;
 }
 
+/** Every Sentry issue linked in `text` (deduplicated, in order). */
+export function parseSentryIssues(text: string): NonNullable<ParsedLinks['sentryIssue']>[] {
+  const issues: NonNullable<ParsedLinks['sentryIssue']>[] = [];
+  for (const match of text.matchAll(SENTRY_URL_RE)) {
+    const parsed = parseSentryIssueUrl(match[0]);
+    if (parsed && !issues.some((i) => i.org === parsed.org && i.issueId === parsed.issueId)) {
+      issues.push(parsed);
+    }
+  }
+  return issues;
+}
+
 export function parseLinks(text: string): ParsedLinks {
   const links: ParsedLinks = { branchHints: [] };
 

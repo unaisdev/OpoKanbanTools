@@ -1,9 +1,4 @@
-import type { OktResponse } from '@/src/core/messaging';
-import {
-  getBoardData,
-  getCardColumnIndex,
-  getColumnNames,
-} from '@/src/inject/boardData';
+import { getCardColumnIndex, getColumnNames } from '@/src/inject/boardData';
 import {
   cardBadgeRow,
   mountStyle,
@@ -12,8 +7,10 @@ import {
   swallowCardEvents,
   watchElements,
 } from '@/src/inject/domWatcher';
+import { isPollingTab, onPollingTab } from '@/src/inject/pollingTab';
 import css from './prStatus.css?inline';
-import { parsePrUrl, prKey, type PrRef, type PrStatus } from './types';
+import { collectLinkedPrs, requestPrStatuses } from './linked';
+import { prKey, type PrRef, type PrStatus } from './types';
 
 const CARD_SELECTOR = '.task[data-taskid]';
 const BADGE_SELECTOR = ':scope > .okt-card-badges > .okt-pr';
@@ -26,8 +23,6 @@ export type PrStatusOptions = {
   /** Custom field holding the PR link (any field with a PR URL as fallback). */
   fieldName: string;
 };
-
-type LinkedPr = PrRef & { url: string };
 
 const PR_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1.5 3.25a2.25 2.25 0 1 1 3 2.12v5.26a2.25 2.25 0 1 1-1.5 0V5.37a2.25 2.25 0 0 1-1.5-2.12Zm5.68-.53L9.06.84a.25.25 0 0 1 .44.18V2.5h1.25A2.25 2.25 0 0 1 13 4.75v5.88a2.25 2.25 0 1 1-1.5 0V4.75a.75.75 0 0 0-.75-.75H9.5v1.48a.25.25 0 0 1-.44.17L7.18 3.78a.75.75 0 0 1 0-1.06ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z"/></svg>`;
 const MERGED_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M5.45 5.15A2.25 2.25 0 1 0 4.5 5.37v5.26a2.25 2.25 0 1 0 1.5 0V8.25a4.5 4.5 0 0 0 3.75 2.03h.37a2.25 2.25 0 1 0 0-1.5h-.37A3 3 0 0 1 6.75 5.8l-1.3-.65ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25-3.25a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"/></svg>`;
@@ -62,20 +57,6 @@ function checksKind(checks: string | null): string | null {
   return 'pending';
 }
 
-async function requestStatuses(prs: PrRef[]): Promise<Record<string, PrStatus>> {
-  const response = (await browser.runtime.sendMessage({
-    type: 'PR_STATUS',
-    action: 'status',
-    payload: { prs },
-  })) as OktResponse | undefined;
-  if (!response?.ok) {
-    throw new Error(
-      response && 'error' in response ? response.error : 'Sin respuesta de la extensión',
-    );
-  }
-  return ('data' in response ? response.data : {}) as Record<string, PrStatus>;
-}
-
 /**
  * Shows the GitHub PR linked to each task (custom field "Link PR") as a badge
  * on its card: open / draft / merged / closed, checks and review state.
@@ -91,20 +72,7 @@ export function mountPrStatus(options: PrStatusOptions): () => void {
   let requestTimer: number | undefined;
   let disposed = false;
 
-  const fieldName = options.fieldName.trim().toLowerCase();
-  const linkedPrs = new Map<string, LinkedPr>();
-  for (const task of getBoardData()?.tasks.values() ?? []) {
-    const entries = Object.entries(task.customFields);
-    const preferred = entries.find(([name]) => name.toLowerCase() === fieldName);
-    const ordered = preferred ? [preferred, ...entries] : entries;
-    for (const [, value] of ordered) {
-      const pr = parsePrUrl(value);
-      if (pr) {
-        linkedPrs.set(task.id, pr);
-        break;
-      }
-    }
-  }
+  const linkedPrs = collectLinkedPrs(options.fieldName);
 
   const flushRequests = async (): Promise<void> => {
     requestTimer = undefined;
@@ -113,7 +81,7 @@ export function mountPrStatus(options: PrStatusOptions): () => void {
     queued.clear();
     batch.forEach((pr) => inFlight.add(prKey(pr)));
     try {
-      const result = await requestStatuses(batch);
+      const result = await requestPrStatuses(batch);
       globalError = null;
       const now = Date.now();
       for (const [key, status] of Object.entries(result)) {
@@ -153,7 +121,8 @@ export function mountPrStatus(options: PrStatusOptions): () => void {
 
     const key = prKey(pr);
     const entry = statuses.get(key);
-    if (!entry || Date.now() - entry.at > REFRESH_MS) enqueue(pr);
+    // A refresh is the polling tab's job; a first load is every tab's.
+    if (!entry || (Date.now() - entry.at > REFRESH_MS && isPollingTab())) enqueue(pr);
 
     const status = entry?.status;
     let state = 'loading';
@@ -231,9 +200,11 @@ export function mountPrStatus(options: PrStatusOptions): () => void {
     if (document.visibilityState === 'visible') rescan(onCards);
   };
   document.addEventListener('visibilitychange', onVisible);
+  const offPolling = onPollingTab(() => rescan(onCards));
 
   return () => {
     disposed = true;
+    offPolling();
     window.clearTimeout(requestTimer);
     window.clearInterval(interval);
     document.removeEventListener('visibilitychange', onVisible);

@@ -19,17 +19,19 @@ export type BoardTask = {
   columnId: string;
   /** ms since epoch when the task entered its column (at page load). */
   columnAddedAt: number | null;
+  /** ms since epoch when the task was created. */
+  createdAt: number | null;
   /** Custom field values keyed by field name (e.g. `Link PR`). */
   customFields: Record<string, string>;
   memberIds: string[];
   swimlaneId: string | null;
-  /** ms since epoch when the task was created. */
-  createdAt: number | null;
   /** `YYYY-MM-DD` the task was finished (moved to a done column), if it was. */
   finishedOn: string | null;
   /** Seconds estimated / spent (null when there is no estimate). */
   estimate: number | null;
   spent: number;
+  /** Markdown description at page load ('' when empty). */
+  description: string;
 };
 
 export type BoardSwimlane = {
@@ -52,6 +54,23 @@ export type BoardUser = {
   fullName: string;
 };
 
+/** A stretch of time the current user logged on one task. */
+export type TimeSegment = {
+  taskId: string;
+  /** ms since epoch. */
+  start: number;
+  end: number;
+};
+
+/** The current user's timer when the page loaded. */
+export type TimerSnapshot = {
+  running: boolean;
+  taskId: string | null;
+  /** ms since epoch the current stretch started (running only). */
+  since: number | null;
+  mode: string | null;
+};
+
 export type BoardData = {
   /** Current user id (matches `avatarimg_<id>_…` avatar classes). */
   userId: string | null;
@@ -60,7 +79,20 @@ export type BoardData = {
   users: Map<string, BoardUser>;
   tasks: Map<string, BoardTask>;
   partialCells: PartialCell[];
+  /** Time the current user logged today, up to page load (finished stretches). */
+  todayLog: TimeSegment[];
+  timer: TimerSnapshot | null;
   loadedAt: number;
+};
+
+type RawWorkEntry = {
+  userId?: string;
+  startTimestamp?: string;
+  timerMode?: string;
+  actions?: Array<{
+    taskId?: string;
+    end?: { timestamp?: string };
+  }>;
 };
 
 type RawBootstrap = {
@@ -69,6 +101,23 @@ type RawBootstrap = {
   swimlanes?: Array<{ uniqueId?: string; name?: string }>;
   users?: Array<{ _id?: string; fullName?: string }>;
   customFields?: Array<{ _id?: string; name?: string }>;
+  timerLogData?: {
+    workEntries?: RawWorkEntry[];
+    manualTimeEntries?: Array<{
+      userId?: string;
+      taskId?: string;
+      startTimestamp?: string;
+      endTimestamp?: string;
+    }>;
+  };
+  timerState?: {
+    clients?: Array<{
+      userId?: string;
+      mode?: string;
+      selectedTaskId?: string;
+      workEntry?: RawWorkEntry;
+    }>;
+  };
   taskSections?: Array<{
     info?: {
       columnId?: string;
@@ -87,6 +136,7 @@ type RawBootstrap = {
       totalSecondsSpent?: number | null;
       customFields?: Array<{ customFieldId?: string; value?: unknown }>;
       members?: Array<{ userId?: string }>;
+      description?: string;
     }>;
   }>;
 };
@@ -149,21 +199,24 @@ function build(raw: RawBootstrap): BoardData {
         id: t._id,
         columnId: t.columnId,
         columnAddedAt: toTimestamp(t.columnAddTimestamp),
+        createdAt: toTimestamp(t.createdTimestamp),
         customFields,
         memberIds: (t.members ?? [])
           .map((m) => m.userId)
           .filter((id): id is string => Boolean(id)),
         swimlaneId: t.swimlaneId ?? null,
-        createdAt: toTimestamp(t.createdTimestamp),
         finishedOn: typeof t.dateFinished === 'string' && t.dateFinished ? t.dateFinished : null,
         estimate:
           typeof t.totalSecondsEstimate === 'number' && t.totalSecondsEstimate > 0
             ? t.totalSecondsEstimate
             : null,
         spent: typeof t.totalSecondsSpent === 'number' ? t.totalSecondsSpent : 0,
+        description: typeof t.description === 'string' ? t.description : '',
       });
     }
   }
+
+  const { todayLog, timer } = buildTimer(raw);
 
   const users = new Map<string, BoardUser>();
   for (const u of raw.users ?? []) {
@@ -181,7 +234,64 @@ function build(raw: RawBootstrap): BoardData {
     users,
     tasks,
     partialCells,
+    todayLog,
+    timer,
     loadedAt: Date.now(),
+  };
+}
+
+/**
+ * Splits a work entry into one stretch per task: each action ends a stretch
+ * that started at the entry's start or at the previous action's end. The
+ * last action of a running entry has no end yet (left out here).
+ */
+function entrySegments(entry: RawWorkEntry): { done: TimeSegment[]; openFrom: number | null; openTask: string | null } {
+  const done: TimeSegment[] = [];
+  let from = toTimestamp(entry.startTimestamp);
+  let openTask: string | null = null;
+  for (const action of entry.actions ?? []) {
+    const end = toTimestamp(action.end?.timestamp);
+    if (end === null) {
+      openTask = action.taskId ?? null;
+      break;
+    }
+    if (from !== null && action.taskId && end > from) {
+      done.push({ taskId: action.taskId, start: from, end });
+    }
+    from = end;
+  }
+  return { done, openFrom: openTask ? from : null, openTask };
+}
+
+function buildTimer(raw: RawBootstrap): { todayLog: TimeSegment[]; timer: TimerSnapshot | null } {
+  const me = raw.userId;
+  const todayLog: TimeSegment[] = [];
+  for (const entry of raw.timerLogData?.workEntries ?? []) {
+    if (me && entry.userId && entry.userId !== me) continue;
+    todayLog.push(...entrySegments(entry).done);
+  }
+  for (const manual of raw.timerLogData?.manualTimeEntries ?? []) {
+    if (me && manual.userId && manual.userId !== me) continue;
+    const start = toTimestamp(manual.startTimestamp);
+    const end = toTimestamp(manual.endTimestamp);
+    if (manual.taskId && start !== null && end !== null && end > start) {
+      todayLog.push({ taskId: manual.taskId, start, end });
+    }
+  }
+
+  const client = raw.timerState?.clients?.find((c) => c.userId === me);
+  if (!client) return { todayLog, timer: null };
+  const running = client.mode === 'running';
+  const open = running && client.workEntry ? entrySegments(client.workEntry) : null;
+  if (open) todayLog.push(...open.done);
+  return {
+    todayLog,
+    timer: {
+      running,
+      taskId: open?.openTask ?? client.selectedTaskId ?? null,
+      since: open?.openFrom ?? null,
+      mode: client.workEntry?.timerMode ?? null,
+    },
   };
 }
 

@@ -1,0 +1,557 @@
+/* OpoKanbanTools — Modo daily: floating panel and board highlight. */
+
+.okt-daily-toggle[aria-pressed='true'] {
+  opacity: 1;
+  color: var(--okt-accent-strong, #4f46e5);
+  background: color-mix(in srgb, var(--okt-accent, #6366f1) 16%, transparent);
+}
+
+html[data-okt-theme-mode='dark'] .okt-daily-toggle[aria-pressed='true'] {
+  color: var(--okt-accent, #818cf8);
+}
+
+/* A daily runs while its panel is hidden: a dot on the header button. */
+.okt-daily-toggle--live {
+  position: relative;
+  opacity: 1;
+}
+
+.okt-daily-toggle--live::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 2px var(--okt-surface, #fff);
+  animation: okt-daily-live 1.6s ease-in-out infinite;
+}
+
+@keyframes okt-daily-live {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ── Board: the current person's cards stand out ───────────────────────── */
+
+html[data-okt-daily='dim'] .task[data-taskid]:not([data-okt-daily-hl]) {
+  opacity: 0.25 !important;
+  filter: saturate(0.3) !important;
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+html[data-okt-daily='dim'] .task[data-taskid]:not([data-okt-daily-hl]):hover {
+  opacity: 0.8 !important;
+  filter: none !important;
+}
+
+html[data-okt-daily] .task[data-okt-daily-hl] {
+  opacity: 1 !important;
+  filter: none !important;
+  box-shadow:
+    0 0 0 2px var(--okt-accent, #6366f1),
+    var(--okt-shadow-md, 0 4px 12px rgba(0, 0, 0, 0.15)) !important;
+}
+
+/* ── Panel ─────────────────────────────────────────────────────────────── */
+
+.okt-daily {
+  --okt-daily-accent: var(--okt-accent, #6366f1);
+  position: fixed;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 24px);
+  box-sizing: border-box;
+  border: 1px solid rgba(127, 127, 127, 0.25);
+  border-radius: 14px;
+  background: var(--okt-surface, #fff);
+  color: var(--okt-text, #1f2328);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+  font: 13px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  overflow: hidden;
+}
+
+html[data-okt-theme-mode='dark'] .okt-daily {
+  background: var(--okt-surface, #1f2328);
+  color: var(--okt-text, #e6edf3);
+}
+
+.okt-daily button,
+.okt-daily select {
+  font: inherit;
+  color: inherit;
+}
+
+.okt-daily__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 8px 16px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.okt-daily__head:active {
+  cursor: grabbing;
+}
+
+.okt-daily__title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.okt-daily__progress,
+.okt-daily__total {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.65;
+}
+
+.okt-daily__progress {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.14);
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.okt-daily__headTools {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.okt-daily__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.okt-daily__icon:hover,
+.okt-daily__icon:focus-visible {
+  opacity: 1;
+  background: rgba(127, 127, 127, 0.14);
+}
+
+.okt-daily--hidden {
+  display: none;
+}
+
+/* Squad picker (ready phase). */
+.okt-daily__squads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 16px 10px;
+}
+
+.okt-daily__squad {
+  padding: 4px 12px;
+  border: 1px solid rgba(127, 127, 127, 0.3);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.okt-daily__squad:hover,
+.okt-daily__squad:focus-visible {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.okt-daily__squad[aria-checked='true'] {
+  border-color: var(--okt-daily-accent);
+  background: var(--okt-daily-accent);
+  color: #fff !important;
+}
+
+.okt-daily__info {
+  margin: 0 16px 10px;
+  opacity: 0.75;
+}
+
+.okt-daily__empty {
+  margin: 2px 0 4px;
+  opacity: 0.6;
+  font-style: italic;
+}
+
+/* Person and turn timer. */
+.okt-daily__person {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--okt-daily-accent) 10%, transparent);
+}
+
+.okt-daily__personName {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.okt-daily__turn {
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.okt-daily__bar {
+  grid-column: 1 / -1;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.2);
+  overflow: hidden;
+}
+
+.okt-daily__barFill {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--okt-daily-accent);
+  transition: width 0.25s linear;
+}
+
+.okt-daily__person--paused .okt-daily__turn {
+  opacity: 0.45;
+}
+
+.okt-daily__person--warn {
+  background: color-mix(in srgb, #f59e0b 16%, transparent);
+}
+
+.okt-daily__person--warn .okt-daily__barFill {
+  background: #f59e0b;
+}
+
+.okt-daily__person--over {
+  background: color-mix(in srgb, #ef4444 16%, transparent);
+}
+
+.okt-daily__person--over .okt-daily__turn {
+  color: #dc2626;
+}
+
+html[data-okt-theme-mode='dark'] .okt-daily__person--over .okt-daily__turn {
+  color: #f87171;
+}
+
+.okt-daily__person--over .okt-daily__barFill {
+  background: #ef4444;
+}
+
+.okt-daily__person--flash {
+  animation: okt-daily-flash 0.5s ease-in-out 3;
+}
+
+@keyframes okt-daily-flash {
+  50% {
+    box-shadow: 0 0 0 3px #ef4444;
+  }
+}
+
+/* Avatars: KanbanFlow's `avatarimg_…` class sets the photo. */
+.okt-daily__avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: rgba(127, 127, 127, 0.35);
+  background-position: center;
+  background-size: cover;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.okt-daily__avatar--lg {
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+}
+
+/* Buttons. */
+.okt-daily__controls,
+.okt-daily__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+.okt-daily__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(127, 127, 127, 0.3);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.okt-daily__btn:hover:not(:disabled),
+.okt-daily__btn:focus-visible {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.okt-daily__btn:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.okt-daily__btn--primary {
+  margin-left: auto;
+  border-color: transparent;
+  background: var(--okt-daily-accent);
+  color: #fff !important;
+}
+
+.okt-daily__btn--primary:hover:not(:disabled),
+.okt-daily__btn--primary:focus-visible {
+  background: color-mix(in srgb, var(--okt-daily-accent) 85%, #000);
+}
+
+.okt-daily__add {
+  min-height: 32px;
+  max-width: 120px;
+  padding: 0 6px;
+  border: 1px solid rgba(127, 127, 127, 0.3);
+  border-radius: 8px;
+  background: transparent;
+}
+
+html[data-okt-theme-mode='dark'] .okt-daily__add option {
+  background: #1f2328;
+}
+
+/* Lists. */
+.okt-daily__details,
+.okt-daily__order,
+.okt-daily__summary {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.okt-daily__details {
+  padding: 0 12px 12px;
+  border-top: 1px solid rgba(127, 127, 127, 0.18);
+}
+
+.okt-daily__section {
+  margin-top: 10px;
+}
+
+.okt-daily__sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 4px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.okt-daily__count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.18);
+  font-size: 10px;
+}
+
+.okt-daily__item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.okt-daily__item:hover,
+.okt-daily__item:focus-visible {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.okt-daily__mark {
+  flex: none;
+  width: 14px;
+  color: var(--okt-daily-accent);
+  font-weight: 700;
+  text-align: center;
+}
+
+.okt-daily__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.okt-daily__meta {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  opacity: 0.6;
+}
+
+/* People strip: who has spoken, who is next. */
+.okt-daily__people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(127, 127, 127, 0.25);
+}
+
+.okt-daily__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 2px;
+  border: 1px solid rgba(127, 127, 127, 0.25);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.okt-daily__chip--current {
+  border-color: var(--okt-daily-accent);
+  background: color-mix(in srgb, var(--okt-daily-accent) 14%, transparent);
+  font-weight: 700;
+}
+
+.okt-daily__chip--done {
+  opacity: 0.55;
+}
+
+.okt-daily__chip--done .okt-daily__chipName::after {
+  content: ' ✓';
+}
+
+.okt-daily__chip--absent {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+/* Ready: the order, with absent people crossed out. */
+.okt-daily__order {
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
+}
+
+.okt-daily__orderItem {
+  padding: 1px 0;
+}
+
+.okt-daily__num {
+  flex: none;
+  width: 16px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  opacity: 0.5;
+}
+
+.okt-daily__orderBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.okt-daily__orderBtn:hover,
+.okt-daily__orderBtn:focus-visible {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.okt-daily__orderItem--absent .okt-daily__orderBtn {
+  opacity: 0.45;
+}
+
+.okt-daily__orderItem--absent .okt-daily__name {
+  text-decoration: line-through;
+}
+
+/* Summary. */
+.okt-daily__summary {
+  padding: 0 12px;
+}
+
+.okt-daily__summaryRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px;
+}
+
+.okt-daily__summaryTime {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.okt-daily__summaryTime--over {
+  color: #dc2626;
+}
+
+html[data-okt-theme-mode='dark'] .okt-daily__summaryTime--over {
+  color: #f87171;
+}
+
+/* Folded: only the head, the person and the buttons. */
+.okt-daily--folded .okt-daily__details,
+.okt-daily--folded .okt-daily__order,
+.okt-daily--folded .okt-daily__summary,
+.okt-daily--folded .okt-daily__info {
+  display: none;
+}
+
+.okt-daily--folded[data-phase='running'] .okt-daily__person {
+  margin-top: 0;
+}

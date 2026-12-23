@@ -1,10 +1,23 @@
+import { sendMessage } from '@/src/core/messaging';
 import type {
   BaseBranches,
   BranchInfo,
   HerdrAppResult,
   HerdrLaunchResult,
   HostPing,
+  RepoList,
 } from './nativeHost';
+
+export const ABRIR_TOOL_ID = 'abrir';
+
+/** Remember this machine's checkout. Settings are per browser, not shared. */
+export function saveRepoPath(repoPath: string): Promise<unknown> {
+  return sendMessage({
+    type: 'SET_TOOL_CONFIG',
+    toolId: ABRIR_TOOL_ID,
+    config: { repoPath },
+  });
+}
 
 type Response = { ok: true; data: unknown } | { ok: false; error: string };
 
@@ -27,6 +40,8 @@ export const herdrApi = {
   suggestBranch: (title: string, description: string) =>
     call<{ description: string }>('suggestBranch', { title, description }),
   /** Bases for a new branch (fetches origin first). */
+  /** Checkouts Orca has on this machine. Empty when orca is not installed. */
+  listRepos: (orcaPath = '') => call<RepoList>('listRepos', { orcaPath }),
   listBranches: (repoPath: string) => call<BaseBranches>('listBranches', { repoPath }),
   branchInfo: (repoPath: string, branch: string) =>
     call<BranchInfo>('branchInfo', { repoPath, branch }),
@@ -34,6 +49,6 @@ export const herdrApi = {
   launchApp: (taskId: string, repoPath: string, branch: string, base: string) =>
     call<HerdrAppResult>('appTask', { taskId, repoPath, branch, base }),
   /** Orca: activate the worktree of `branch`, or create it from `base`. */
-  launchOrca: (taskId: string, repoPath: string, branch: string, base: string) =>
-    call<HerdrAppResult>('orcaTask', { taskId, repoPath, branch, base }),
+  launchOrca: (taskId: string, repoPath: string, branch: string, base: string, orcaPath = '') =>
+    call<HerdrAppResult>('orcaTask', { taskId, repoPath, branch, base, orcaPath }),
 };

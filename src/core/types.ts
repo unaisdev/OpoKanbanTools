@@ -10,7 +10,9 @@ export type SettingsFieldType =
   /** Hex color; `options` are the preset swatches. Stored as `#rrggbb`. */
   | 'color'
   /** Multi-line text. */
-  | 'textarea';
+  | 'textarea'
+  /** Several checkboxes; `options` are the choices, stored as a string[]. */
+  | 'checklist';
 
 export type SettingsField = {
   key: string;
@@ -19,7 +21,9 @@ export type SettingsField = {
   type: SettingsFieldType;
   placeholder?: string;
   options?: Array<{ value: string; label: string }>;
-  defaultValue?: string | boolean;
+  defaultValue?: string | boolean | string[];
+  /** Heading shown in Options above the first field of each section. */
+  section?: string;
 };
 
 export type ParsedLinks = {
@@ -57,6 +61,14 @@ export type ToolModalProps = {
   secretStatus?: Record<GlobalSecretKey, boolean>;
 };
 
+/** Props for a tool's own block at the end of its Options panel. */
+export type ToolSettingsExtraProps = {
+  config: Record<string, unknown>;
+  disabled: boolean;
+  /** Saves the given keys (merged into the stored config). */
+  onConfigChange: (patch: Record<string, unknown>) => void;
+};
+
 export type ToolDefinition = {
   id: string;
   name: string;
@@ -72,6 +84,11 @@ export type ToolDefinition = {
    * bubble (e.g. board-only tools that only use `mountBoard`).
    */
   renderModal?: (props: ToolModalProps) => ReactNode;
+  /**
+   * Extra block at the end of the tool's Options panel (previews, import /
+   * export, uploads…), for what plain fields cannot do.
+   */
+  renderSettingsExtra?: (props: ToolSettingsExtraProps) => ReactNode;
   /**
    * Board-level integration (decorates cards on the board itself, outside the
    * task dialog). Called while the tool is enabled; must return a cleanup

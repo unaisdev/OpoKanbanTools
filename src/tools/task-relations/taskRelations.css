@@ -1,0 +1,745 @@
+/* OpoKanbanTools — Relaciones entre tareas. */
+
+.okt-rel,
+.okt-rel-pop,
+.okt-rel-bar,
+.okt-rel-summary {
+  --okt-rel-depends: #cf222e;
+  --okt-rel-depends-bg: rgba(207, 34, 46, 0.1);
+  --okt-rel-required: #9a6700;
+  --okt-rel-required-bg: rgba(212, 167, 44, 0.18);
+  --okt-rel-relates: #0969da;
+  --okt-rel-relates-bg: rgba(9, 105, 218, 0.1);
+  --okt-rel-done: #1a7f37;
+  --okt-rel-muted: #57606a;
+}
+
+html[data-okt-theme-mode='dark'] :is(.okt-rel, .okt-rel-pop, .okt-rel-bar, .okt-rel-summary) {
+  --okt-rel-depends: #ff7b72;
+  --okt-rel-depends-bg: rgba(248, 81, 73, 0.16);
+  --okt-rel-required: #d29922;
+  --okt-rel-required-bg: rgba(187, 128, 9, 0.2);
+  --okt-rel-relates: #58a6ff;
+  --okt-rel-relates-bg: rgba(56, 139, 253, 0.16);
+  --okt-rel-done: #3fb950;
+  --okt-rel-muted: #8b949e;
+}
+
+.okt-rel svg,
+.okt-rel-pop svg,
+.okt-rel-bar svg,
+.okt-rel-summary svg,
+.okt-rel-chip svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+/* ── Card badge ─────────────────────────────────────────────────────────── */
+
+.okt-rel {
+  order: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--okt-rel-relates-bg);
+  color: var(--okt-rel-relates);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.okt-rel[data-okt-rel-state='done'] {
+  background: rgba(31, 136, 61, 0.12);
+  color: var(--okt-rel-done);
+}
+
+.okt-rel:hover,
+.okt-rel:focus-visible {
+  filter: brightness(0.95);
+  outline: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+  outline-offset: 1px;
+}
+
+.okt-rel__main {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.okt-rel__flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.okt-rel__flag svg {
+  width: 10px;
+  height: 10px;
+}
+
+.okt-rel__flag[data-kind='dependsOn'] {
+  background: var(--okt-rel-depends);
+  color: #fff;
+}
+
+.okt-rel__flag[data-kind='requiredBy'] {
+  background: var(--okt-rel-required-bg);
+  color: var(--okt-rel-required);
+}
+
+/* ── Highlight on the board ─────────────────────────────────────────────── */
+
+html[data-okt-rel-hl] .task[data-taskid] {
+  transition:
+    opacity 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+html[data-okt-rel-hl] .task[data-taskid]:not([data-okt-rel-hl]) {
+  opacity: 0.32;
+}
+
+.task[data-okt-rel-hl='self'] {
+  box-shadow:
+    0 0 0 2px var(--okt-accent, #6366f1),
+    0 6px 16px rgba(0, 0, 0, 0.16) !important;
+}
+
+.task[data-okt-rel-hl='dependsOn'] {
+  box-shadow: 0 0 0 2px #cf222e !important;
+}
+
+.task[data-okt-rel-hl='requiredBy'] {
+  box-shadow: 0 0 0 2px #d4a72c !important;
+}
+
+.task[data-okt-rel-hl='relatesTo'] {
+  box-shadow: 0 0 0 2px #0969da !important;
+}
+
+/* Pinned highlight: legend and close button at the bottom of the board. */
+.okt-rel-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  z-index: 2147483000;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(92vw, 760px);
+  padding: 7px 8px 7px 14px;
+  border-radius: 999px;
+  background: var(--okt-surface, #fff);
+  color: var(--okt-text, #1f2328);
+  box-shadow:
+    0 0 0 1px rgba(31, 35, 40, 0.12),
+    0 10px 28px rgba(31, 35, 40, 0.22);
+  font-size: 12.5px;
+}
+
+html[data-okt-theme-mode='dark'] .okt-rel-bar {
+  background: var(--okt-surface, #161b22);
+  color: var(--okt-text, #e6edf3);
+  box-shadow:
+    0 0 0 1px rgba(240, 246, 252, 0.14),
+    0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+.okt-rel-bar__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.okt-rel-bar__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.okt-rel-bar__count {
+  flex: none;
+  color: var(--okt-rel-muted);
+  white-space: nowrap;
+}
+
+.okt-rel-bar__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--okt-rel-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.okt-rel-bar__key::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 2px var(--okt-rel-relates);
+}
+
+.okt-rel-bar__key[data-kind='dependsOn']::before {
+  box-shadow: inset 0 0 0 2px #cf222e;
+}
+
+.okt-rel-bar__key[data-kind='requiredBy']::before {
+  box-shadow: inset 0 0 0 2px #d4a72c;
+}
+
+.okt-rel-bar__close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(127, 127, 127, 0.14);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.okt-rel-bar__close:hover {
+  background: rgba(127, 127, 127, 0.26);
+}
+
+/* ── Popover ────────────────────────────────────────────────────────────── */
+
+.okt-rel-pop {
+  position: fixed;
+  z-index: 2147483000;
+  width: 340px;
+  max-height: min(70vh, 460px);
+  overflow: auto;
+  padding: 10px 0 8px;
+  border-radius: 12px;
+  background: var(--okt-surface, #fff);
+  color: var(--okt-text, #1f2328);
+  box-shadow:
+    0 0 0 1px rgba(31, 35, 40, 0.12),
+    0 12px 32px rgba(31, 35, 40, 0.22);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+html[data-okt-theme-mode='dark'] .okt-rel-pop {
+  background: var(--okt-surface, #161b22);
+  color: var(--okt-text, #e6edf3);
+  box-shadow:
+    0 0 0 1px rgba(240, 246, 252, 0.14),
+    0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.okt-rel-pop__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 6px;
+  font-weight: 700;
+}
+
+.okt-rel-pop__group h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 12px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--okt-rel-relates);
+}
+
+.okt-rel-pop__group[data-kind='dependsOn'] h4 {
+  color: var(--okt-rel-depends);
+}
+
+.okt-rel-pop__group[data-kind='requiredBy'] h4 {
+  color: var(--okt-rel-required);
+}
+
+.okt-rel-pop__group h4 span {
+  color: var(--okt-rel-muted);
+  font-weight: 600;
+}
+
+.okt-rel-pop ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.okt-rel-pop__item {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.okt-rel-pop__item:hover,
+.okt-rel-pop__item:focus-visible {
+  background: rgba(127, 127, 127, 0.12);
+  outline: none;
+}
+
+.okt-rel-pop__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.okt-rel-pop__dot:not([class*='taskBorderColorBg-']) {
+  background-color: #8c959f;
+}
+
+.okt-rel-pop__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.okt-rel-pop__item[data-okt-rel-state='done'] .okt-rel-pop__name {
+  color: var(--okt-rel-muted);
+}
+
+.okt-rel-pop__where {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 130px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.12);
+  color: var(--okt-rel-muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.okt-rel-pop__item[data-okt-rel-state='done'] .okt-rel-pop__where {
+  background: rgba(31, 136, 61, 0.12);
+  color: var(--okt-rel-done);
+}
+
+.okt-rel-pop__item[data-okt-rel-state='waiting'] .okt-rel-pop__where {
+  background: var(--okt-rel-depends-bg);
+  color: var(--okt-rel-depends);
+}
+
+.okt-rel-pop__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 8px 12px 0;
+  border-top: 1px solid rgba(127, 127, 127, 0.18);
+}
+
+.okt-rel-pop__foot button,
+.okt-rel-summary__pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid rgba(127, 127, 127, 0.3);
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.okt-rel-pop__foot button:hover,
+.okt-rel-summary__pin:hover {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+/* ── Progress (popover and open task) ───────────────────────────────────── */
+
+.okt-rel-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--okt-rel-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.okt-rel-progress__bar {
+  position: relative;
+  width: 54px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.22);
+}
+
+.okt-rel-progress__bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--okt-rel-done);
+}
+
+/* ── Open task: relations section ───────────────────────────────────────── */
+
+/* Header: title, count and view switch on one centered line; progress,
+   flags and buttons on a second line, centered. */
+.taskDetails-sectionHeader:has(> .okt-rel-summary) {
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 10px;
+}
+
+.taskDetails-sectionHeader:has(> .okt-rel-summary) > .taskDetails-relationsChangeView {
+  margin-left: auto;
+}
+
+.okt-rel-summary {
+  order: 10;
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.okt-rel-summary .okt-rel__flag {
+  height: 16px;
+  font-size: 10.5px;
+}
+
+.okt-rel-summary__pin {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+
+.okt-rel-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  width: fit-content;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.okt-rel-chip svg {
+  width: 10px;
+  height: 10px;
+}
+
+.okt-rel-chip[data-state='done'] {
+  background: rgba(31, 136, 61, 0.12);
+  color: #1a7f37;
+}
+
+.okt-rel-chip[data-state='waiting'] {
+  background: rgba(207, 34, 46, 0.1);
+  color: #cf222e;
+}
+
+.okt-rel-chip[data-state='blocked'] {
+  background: rgba(212, 167, 44, 0.18);
+  color: #9a6700;
+}
+
+html[data-okt-theme-mode='dark'] .okt-rel-chip[data-state='done'] {
+  color: #3fb950;
+}
+
+html[data-okt-theme-mode='dark'] .okt-rel-chip[data-state='waiting'] {
+  color: #ff7b72;
+}
+
+html[data-okt-theme-mode='dark'] .okt-rel-chip[data-state='blocked'] {
+  color: #d29922;
+}
+
+.taskDetails-relation[data-okt-rel-state='done'] .taskDetails-relationTaskName {
+  opacity: 0.7;
+}
+
+.taskDetails-relation[data-okt-rel-state='waiting'] {
+  box-shadow: inset 3px 0 0 #cf222e;
+}
+
+.taskDetails-relation[data-okt-rel-state='blocked'] {
+  box-shadow: inset 3px 0 0 #d4a72c;
+}
+
+/* ── Open task: board view tiles ────────────────────────────────────────── */
+
+/* Narrower columns: three fit in KanbanFlow's 600px dialog without scrolling. */
+.relationBoardView-column:has(.okt-rbv) {
+  min-width: 148px !important;
+  margin: 0 !important;
+}
+
+/* Swimlane name and columns centered (left-aligned again when they overflow). */
+.relationBoardView-columns:has(.okt-rbv) {
+  justify-content: safe center;
+  gap: 8px;
+}
+
+.relationBoardView-swimlaneName:has(+ .relationBoardView-columns .okt-rbv) {
+  text-align: center;
+}
+
+.relationBoardView-task:has(> .okt-rbv) {
+  display: flex !important;
+  flex-direction: column;
+  gap: 5px;
+  height: auto !important;
+  padding-bottom: 7px !important;
+}
+
+.relationBoardView-task[data-okt-rbv-kind='dependsOn'] {
+  box-shadow: inset 0 2px 0 #cf222e;
+}
+
+.relationBoardView-task[data-okt-rbv-kind='requiredBy'] {
+  box-shadow: inset 0 2px 0 #d4a72c;
+}
+
+.relationBoardView-task[data-okt-rbv-state='done'] .relationBoardView-taskName {
+  opacity: 0.7;
+}
+
+.okt-rbv {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  font-size: 10.5px;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.okt-rbv svg {
+  width: 10px;
+  height: 10px;
+  flex: none;
+}
+
+.okt-rbv__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.okt-rbv__head:empty {
+  display: none;
+}
+
+.okt-rbv__kind {
+  color: #0969da;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+[data-okt-rbv-kind='dependsOn'] .okt-rbv__kind {
+  color: #cf222e;
+}
+
+[data-okt-rbv-kind='requiredBy'] .okt-rbv__kind {
+  color: #9a6700;
+}
+
+.okt-rbv__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.okt-rbv__state[data-state='done'] {
+  background: rgba(31, 136, 61, 0.12);
+  color: #1a7f37;
+}
+
+.okt-rbv__state[data-state='waiting'] {
+  background: #cf222e;
+  color: #fff;
+}
+
+.okt-rbv__state[data-state='blocked'] {
+  background: rgba(212, 167, 44, 0.2);
+  color: #9a6700;
+}
+
+.okt-rbv__labels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+
+.okt-rbv__labels > .task-label {
+  margin: 0 !important;
+  padding: 0 5px !important;
+  font-size: 10px !important;
+  line-height: 15px !important;
+  list-style: none;
+}
+
+.okt-rbv__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 5px;
+  min-height: 18px;
+}
+
+.okt-rbv__badges:empty {
+  display: none;
+}
+
+.okt-rbv__time {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #57606a;
+  white-space: nowrap;
+}
+
+.okt-rbv__time[data-over] {
+  color: #cf222e;
+  font-weight: 700;
+}
+
+.okt-rbv__badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+
+.okt-rbv__badges > * {
+  transform: scale(0.9);
+  transform-origin: left center;
+}
+
+.okt-rbv__avatars {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.okt-rbv__avatars > .task-avatar {
+  position: static !important;
+  width: 18px !important;
+  height: 18px !important;
+  margin: 0 0 0 -5px !important;
+  border-width: 1.5px !important;
+}
+
+.okt-rbv__avatars > .task-avatar:first-child {
+  margin-left: 0 !important;
+}
+
+.okt-rbv__more {
+  margin-left: 3px;
+  color: #57606a;
+  font-weight: 600;
+}
+
+html[data-okt-theme-mode='dark'] .okt-rbv__kind {
+  color: #58a6ff;
+}
+
+html[data-okt-theme-mode='dark'] [data-okt-rbv-kind='dependsOn'] .okt-rbv__kind {
+  color: #ff7b72;
+}
+
+html[data-okt-theme-mode='dark'] [data-okt-rbv-kind='requiredBy'] .okt-rbv__kind,
+html[data-okt-theme-mode='dark'] .okt-rbv__state[data-state='blocked'] {
+  color: #d29922;
+}
+
+html[data-okt-theme-mode='dark'] .okt-rbv__state[data-state='done'] {
+  color: #3fb950;
+}
+
+html[data-okt-theme-mode='dark'] :is(.okt-rbv__time, .okt-rbv__more) {
+  color: #8b949e;
+}
+
+html[data-okt-theme-mode='dark'] .okt-rbv__time[data-over] {
+  color: #ff7b72;
+}
+
+/* Column header count. */
+.okt-rbv-count {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.16);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.relationBoardView-column[data-okt-rbv-done] .relationBoardView-columnName::before {
+  content: '✓ ';
+  color: #1a7f37;
+}
+
+/* ── Ocultar terminadas ─────────────────────────────────────────────────── */
+
+[data-okt-rel-hide-done] .taskDetails-relation[data-okt-rel-state='done'],
+[data-okt-rel-hide-done] .relationBoardView-task[data-okt-rbv-state='done'],
+[data-okt-rel-hide-done] .relationBoardView-column[data-okt-rbv-all-done],
+[data-okt-rel-hide-done] .taskDetails-relationGroup:not(:has(.taskDetails-relation:not([data-okt-rel-state='done']))),
+[data-okt-rel-hide-done] .relationBoardView-swimlane:not(:has(.relationBoardView-column:not([data-okt-rbv-all-done]))),
+[data-okt-rel-hide-done] .relationBoardView-board:not(:has(.relationBoardView-column:not([data-okt-rbv-all-done]))) {
+  display: none !important;
+}
+
+.okt-rel-summary__pin[aria-pressed='true'] {
+  background: rgba(127, 127, 127, 0.16);
+}

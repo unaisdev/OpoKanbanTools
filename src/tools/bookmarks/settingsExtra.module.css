@@ -1,0 +1,76 @@
+/* Marcadores y notas — extra block in Options (counts, export / import). */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.heading {
+  margin: 10px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--okt-line);
+  font-family: var(--okt-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--okt-ink-muted);
+}
+
+.hint {
+  margin: 0;
+  font-family: var(--okt-sans);
+  font-size: 12px;
+  color: var(--okt-ink-muted);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.button {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--okt-line);
+  border-radius: 8px;
+  background: #fff;
+  font-family: var(--okt-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--okt-ink);
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--okt-ink-muted);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.danger {
+  border-color: #c2382f;
+  background: #fde2df;
+  color: #a3221b;
+}
+
+.message {
+  margin: 0;
+  font-family: var(--okt-sans);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.message[data-tone='ok'] {
+  color: #0f6b3d;
+}
+
+.message[data-tone='bad'] {
+  color: #a3221b;
+}

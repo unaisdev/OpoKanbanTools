@@ -1,136 +1,110 @@
-import { accentStrong, normalizeHex } from '@/src/core/color';
 import { getBoardData, getCurrentUserId } from '@/src/inject/boardData';
 import { watchElements } from '@/src/inject/domWatcher';
+import { mountBoardExtras } from './boardExtras';
 import boardCss from './theme.css?inline';
+import customCss from './custom.css?inline';
+import extrasCss from './extras.css?inline';
 import palettesCss from './palettes.css?inline';
 import taskDialogCss from './taskDialog.css?inline';
+import type { ThemeMode, ThemeOptions } from './options';
+import { THEME_ATTRS, THEME_PROPS, themeState, type ThemeContext } from './state';
 
-// Palettes last: they override the base light / dark tokens.
-const themeCss = `${boardCss}\n${taskDialogCss}\n${palettesCss}`;
+export * from './options';
 
-export const THEME_MODES = ['auto', 'light', 'dark'] as const;
-
-export type ThemeMode = (typeof THEME_MODES)[number];
-
-/** Style palettes; each has a light and a dark variant (see palettes.css). */
-export const THEME_PALETTES = [
-  { value: 'modern', label: 'Moderno' },
-  { value: 'sepia', label: 'Sepia — tonos cálidos tipo papel' },
-  { value: 'nord', label: 'Nord — azules fríos' },
-  { value: 'solarized', label: 'Solarized' },
-  { value: 'contrast', label: 'Alto contraste — accesibilidad' },
-] as const;
-
-export type ThemePalette = (typeof THEME_PALETTES)[number]['value'];
-
-/** Preset accents shown as swatches in Options (any hex is accepted). */
-export const ACCENT_PRESETS = [
-  { value: '#6366f1', label: 'Índigo' },
-  { value: '#3b82f6', label: 'Azul' },
-  { value: '#14b8a6', label: 'Verde azulado' },
-  { value: '#10b981', label: 'Esmeralda' },
-  { value: '#8b5cf6', label: 'Violeta' },
-  { value: '#f43f5e', label: 'Rosa' },
-  { value: '#f97316', label: 'Naranja' },
-  { value: '#64748b', label: 'Pizarra' },
-] as const;
-
-export const DEFAULT_ACCENT = ACCENT_PRESETS[0].value;
-
-/** Accent names stored by the first version of the tool (select field). */
-const LEGACY_ACCENTS: Record<string, string> = {
-  indigo: '#6366f1',
-  blue: '#3b82f6',
-  teal: '#14b8a6',
-  violet: '#8b5cf6',
-  rose: '#f43f5e',
-  orange: '#f97316',
-};
-
-export type ThemeOptions = {
-  mode: ThemeMode;
-  palette: ThemePalette;
-  /** Hex color, e.g. `#6366f1`. */
-  accent: string;
-  compact: boolean;
-  /** Task comments as cards (whole comment in one card, own ones marked). */
-  commentCards: boolean;
-  /** Board columns as rounded panels with gaps between them (Trello-like). */
-  columnCards: boolean;
-};
+// Palettes override the base light / dark tokens; the personalization
+// options (custom.css, extras.css) come last so they win over a palette.
+export const themeCss = `${boardCss}\n${taskDialogCss}\n${palettesCss}\n${customCss}\n${extrasCss}`;
 
 const ROOT_CLASS = 'okt-theme';
 const STYLE_ATTR = 'modern-theme';
 
-export function parseThemeOptions(
-  config: Record<string, unknown>,
-): ThemeOptions {
-  const mode = THEME_MODES.includes(config.mode as ThemeMode)
-    ? (config.mode as ThemeMode)
-    : 'auto';
-  const accent =
-    normalizeHex(config.accent) ??
-    (typeof config.accent === 'string' ? LEGACY_ACCENTS[config.accent] : null) ??
-    DEFAULT_ACCENT;
-  const palette =
-    THEME_PALETTES.find((p) => p.value === config.palette)?.value ?? 'modern';
-  return {
-    mode,
-    palette,
-    accent,
-    compact: config.compact === true,
-    commentCards: config.commentCards !== false,
-    columnCards: config.columnCards !== false,
-  };
+/** Board id (from the URL) and name (from the header), for per-board themes. */
+export function currentBoard(): { id: string; name: string } {
+  const id = location.pathname.match(/\/board\/([^/?#]+)/)?.[1] ?? '';
+  const name =
+    document.querySelector('.boardHeader-boardName')?.textContent?.trim() ??
+    document.title.replace(/^[\d:]+\s+/, '').replace(/\s+-\s+KanbanFlow$/, '');
+  return { id, name };
 }
+
+export type MountHooks = {
+  /** Saves a new mode (light / dark button in the header). */
+  saveMode: (mode: ThemeMode) => void;
+};
 
 /**
  * Applies the modern theme to the KanbanFlow page.
  *
- * All rules in theme.css / taskDialog.css / palettes.css are scoped under `html.okt-theme`,
- * so mounting is: inject the stylesheet + set the root class, data attributes
- * and the accent custom properties. `auto` follows the OS color scheme live.
+ * All rules in the stylesheets are scoped under `html.okt-theme`, so mounting
+ * is: inject the stylesheet, set the root class, and apply the attributes /
+ * custom properties computed by `themeState`. `auto` follows the OS color
+ * scheme live; `schedule` is re-checked every minute.
  */
-export function mountModernTheme(options: ThemeOptions): () => void {
+export function mountModernTheme(options: ThemeOptions, hooks?: MountHooks): () => void {
   const root = document.documentElement;
+  let current = options;
 
   const style = document.createElement('style');
   style.setAttribute('data-okt', STYLE_ATTR);
   style.textContent = themeCss;
   (document.head || root).appendChild(style);
 
+  const generated = document.createElement('style');
+  generated.setAttribute('data-okt', `${STYLE_ATTR}-generated`);
+  (document.head || root).appendChild(generated);
+
   const media = window.matchMedia('(prefers-color-scheme: dark)');
-  const applyMode = () => {
-    const resolved =
-      options.mode === 'auto' ? (media.matches ? 'dark' : 'light') : options.mode;
-    root.dataset.oktThemeMode = resolved;
+  const context = (): ThemeContext => {
+    const now = new Date();
+    return {
+      systemDark: media.matches,
+      minute: now.getHours() * 60 + now.getMinutes(),
+      board: currentBoard(),
+    };
+  };
+
+  const apply = () => {
+    const state = themeState(current, context());
+    for (const [name, value] of Object.entries(state.attrs)) {
+      if (value === null) root.removeAttribute(name);
+      else if (root.getAttribute(name) !== value) root.setAttribute(name, value);
+    }
+    for (const [name, value] of Object.entries(state.props)) {
+      if (value === null) root.style.removeProperty(name);
+      else root.style.setProperty(name, value);
+    }
+    if (generated.textContent !== state.css) generated.textContent = state.css;
   };
 
   root.classList.add(ROOT_CLASS);
-  root.dataset.oktDensity = options.compact ? 'compact' : 'comfortable';
-  root.dataset.oktPalette = options.palette;
-  if (options.columnCards) root.dataset.oktColumns = 'cards';
-  // Inline on <html> so they win over the stylesheet defaults. The strong
-  // variant is darkened until white text on it stays readable (header, timer).
-  root.style.setProperty('--okt-accent', options.accent);
-  root.style.setProperty('--okt-accent-strong', accentStrong(options.accent));
-  applyMode();
+  apply();
 
-  if (options.mode === 'auto') media.addEventListener('change', applyMode);
+  media.addEventListener('change', apply);
+  const timer = window.setInterval(() => {
+    if (current.mode === 'schedule') apply();
+  }, 60_000);
 
   const unwatchComments = options.commentCards ? mountCommentCards() : null;
+  const unmountExtras = mountBoardExtras(options, {
+    optionMode: () => current.mode,
+    setMode: (mode) => {
+      // Apply at once; saving re-mounts the theme with the stored config.
+      current = { ...current, mode };
+      apply();
+      hooks?.saveMode(mode);
+    },
+  });
 
   return () => {
+    unmountExtras();
     unwatchComments?.();
-    media.removeEventListener('change', applyMode);
+    window.clearInterval(timer);
+    media.removeEventListener('change', apply);
     style.remove();
+    generated.remove();
     root.classList.remove(ROOT_CLASS);
-    root.style.removeProperty('--okt-accent');
-    root.style.removeProperty('--okt-accent-strong');
-    delete root.dataset.oktThemeMode;
-    delete root.dataset.oktDensity;
-    delete root.dataset.oktPalette;
-    delete root.dataset.oktColumns;
+    for (const name of THEME_ATTRS) root.removeAttribute(name);
+    for (const name of THEME_PROPS) root.style.removeProperty(name);
   };
 }
 

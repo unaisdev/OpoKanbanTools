@@ -18,6 +18,8 @@ type GqlPull = {
   isDraft: boolean;
   title: string;
   reviewDecision: string | null;
+  baseRefName?: string | null;
+  headRefName?: string | null;
   commits?: {
     nodes?: Array<{
       commit?: { statusCheckRollup?: { state?: string } | null };
@@ -32,7 +34,7 @@ type GqlResponse = {
 };
 
 const FRAGMENT = `fragment okt on PullRequest {
-  state isDraft title reviewDecision
+  state isDraft title reviewDecision baseRefName headRefName
   commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
 }`;
 
@@ -94,6 +96,8 @@ async function fetchBatch(token: string, prs: PrRef[]): Promise<void> {
           review: pull.reviewDecision ?? null,
           checks:
             pull.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state ?? null,
+          base: pull.baseRefName ?? null,
+          head: pull.headRefName ?? null,
         }
       : { error: errorsByAlias.get(alias) ?? 'PR no encontrada.' };
     cache.set(prKey(pr), { at: now, status });

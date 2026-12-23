@@ -23,6 +23,11 @@ html[data-okt-task-wide][data-okt-task-size='max'] {
   --okt-task-w: 100vw;
 }
 
+/* Width typed in Options (px or vw), set inline on <html> by taskExpand.ts. */
+html[data-okt-task-wide][data-okt-task-size='custom'] {
+  --okt-task-w: var(--okt-task-custom-w, 1240px);
+}
+
 html[data-okt-task-wide] .taskDetails-wrapper {
   --okt-task-dw: max(
     600px,
@@ -77,4 +82,65 @@ html[data-okt-task-wide][data-okt-task-fulldesc] .taskDetails-descriptionWrapper
 /* More room for the editors too. */
 html[data-okt-task-wide] .okt-wysiwyg__content {
   max-height: 75vh;
+}
+
+/*
+ * Full screen (`data-okt-task-full`): the dialog fills the window but the
+ * strip on the right where KanbanFlow draws the side buttons (they hang off
+ * the dialog's right edge) and, with the timer panel open, a gap on the left
+ * for it. Wins over the wide mode.
+ */
+.okt-task-fullscreen[aria-pressed='true'] {
+  opacity: 0.7;
+}
+
+html[data-okt-task-full] .taskDetails-wrapper {
+  --okt-full-left: 0px;
+  --okt-full-side: 168px;
+  background: var(--okt-bg, #e9ecf1);
+}
+
+html[data-okt-task-full]
+  .taskDetails-wrapper:has(
+    .expandedTimer:not(.expandedTimer--hide),
+    .compactTimer:not(.compactTimer--hide)
+  ) {
+  --okt-full-left: 290px;
+}
+
+html[data-okt-task-full] .taskDetails-wrapper > .taskDetails {
+  width: calc(100% - var(--okt-full-left) - var(--okt-full-side)) !important;
+  min-height: 100%;
+  margin: 0 0 0 var(--okt-full-left) !important;
+  border-radius: 0 !important;
+  box-shadow: 0 0 0 1px var(--okt-line, rgba(0, 0, 0, 0.08)) !important;
+  transition: none;
+}
+
+html[data-okt-task-full] .taskDetails-wrapper > .taskDetails .taskDetails-main {
+  padding: 28px 56px 48px;
+}
+
+/* The timer panel hangs left of its wrapper's right edge: end it at the gap. */
+html[data-okt-task-full] .expandedTimer-taskDetailsWrapper {
+  right: calc(100vw - var(--okt-full-left) + 15px) !important;
+}
+
+/* Full description in full screen too. */
+html[data-okt-task-full] .taskDetails-description {
+  max-height: none;
+}
+
+html[data-okt-task-full] .taskDetails-descriptionWrapper--limited .taskDetails-description::after,
+html[data-okt-task-full] .taskDetails-descriptionLimitedBox {
+  display: none;
+}
+
+html[data-okt-task-full] .taskDetails-descriptionWrapper--limited {
+  border-bottom: 0;
+  margin-bottom: 15px;
+}
+
+html[data-okt-task-full] .okt-wysiwyg__content {
+  max-height: 80vh;
 }
