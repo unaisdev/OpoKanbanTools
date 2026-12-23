@@ -602,3 +602,58 @@ html[data-okt-theme-mode='dark'] .textcomplete-dropdown.okt-mention-dropdown {
   color: inherit;
 }
 
+
+/* Plantilla por tipo: offer in an opened task without description. */
+.okt-type-template {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 8px 8px 8px 12px;
+  border: 1px dashed color-mix(in srgb, var(--okt-accent, #6366f1) 55%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--okt-accent, #6366f1) 7%, transparent);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.okt-type-template__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.okt-type-template__use {
+  flex: none;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--okt-accent-strong, #4f46e5);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.okt-type-template__use:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.okt-type-template__close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.okt-type-template__close:hover {
+  background: rgba(127, 127, 127, 0.15);
+  opacity: 1;
+}

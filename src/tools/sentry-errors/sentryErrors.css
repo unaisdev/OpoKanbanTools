@@ -1,0 +1,89 @@
+/* OpoKanbanTools — Errores de Sentry: events / users badge on cards. */
+
+.okt-sentry {
+  order: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none !important;
+  cursor: pointer;
+  transition: filter 0.12s ease;
+}
+
+.okt-sentry:hover {
+  filter: brightness(0.95);
+}
+
+.okt-sentry svg {
+  width: 11px;
+  height: 11px;
+}
+
+.okt-sentry__users {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0.85;
+}
+
+.okt-sentry__users svg {
+  width: 9px;
+  height: 9px;
+}
+
+.okt-sentry__many {
+  opacity: 0.7;
+}
+
+/* Unresolved with events in the last 24 h. */
+.okt-sentry[data-state='active'] {
+  background: rgba(225, 29, 72, 0.14);
+  color: var(--okt-danger, #be123c);
+}
+
+.okt-sentry[data-state='open'] {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.okt-sentry[data-state='resolved'] {
+  background: rgba(26, 127, 55, 0.12);
+  color: #1a7f37;
+}
+
+.okt-sentry[data-state='ignored'],
+.okt-sentry[data-state='loading'],
+.okt-sentry[data-state='error'] {
+  background: rgba(101, 109, 118, 0.12);
+  color: #59636e;
+}
+
+html[data-okt-theme-mode='dark'] .okt-sentry[data-state='active'] {
+  background: rgba(244, 63, 94, 0.2);
+  color: #fda4af;
+}
+
+html[data-okt-theme-mode='dark'] .okt-sentry[data-state='open'] {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+
+html[data-okt-theme-mode='dark'] .okt-sentry[data-state='resolved'] {
+  background: rgba(63, 185, 80, 0.18);
+  color: #7ee787;
+}
+
+html[data-okt-theme-mode='dark'] .okt-sentry[data-state='ignored'],
+html[data-okt-theme-mode='dark'] .okt-sentry[data-state='loading'],
+html[data-okt-theme-mode='dark'] .okt-sentry[data-state='error'] {
+  background: rgba(139, 148, 158, 0.18);
+  color: #9da7b3;
+}

@@ -13,6 +13,10 @@ export type PrStatus =
       review: string | null;
       /** Rollup of the last commit's checks (SUCCESS, FAILURE, PENDING…). */
       checks: string | null;
+      /** Branch the PR merges into (e.g. `main`, or another PR's branch). */
+      base: string | null;
+      /** The PR's own branch. */
+      head: string | null;
     }
   | { error: string };
 

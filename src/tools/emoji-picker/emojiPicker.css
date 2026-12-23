@@ -1,0 +1,217 @@
+/* ── Button ────────────────────────────────────────────────────────────── */
+
+.okt-emoji-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.5;
+  transition: opacity 0.15s ease;
+}
+
+.okt-emoji-btn:hover,
+.okt-emoji-btn:focus-visible,
+.okt-emoji-btn[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.okt-emoji-btn:focus-visible {
+  outline: 2px solid var(--okt-accent, #3b82f6);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Like KanbanFlow's own editor tools (16 px icons, 8 px apart). */
+.okt-emoji-btn--kf {
+  width: 16px;
+  height: 16px;
+  margin-left: 8px;
+  align-self: center;
+}
+
+/* ── Popover ───────────────────────────────────────────────────────────── */
+
+.okt-emoji {
+  --okt-emoji-bg: var(--okt-surface, #fff);
+  --okt-emoji-ink: var(--okt-text, #1f2937);
+  --okt-emoji-soft: var(--okt-text-3, #6b7280);
+  --okt-emoji-line: var(--okt-line, rgba(0, 0, 0, 0.1));
+  --okt-emoji-hover: var(--okt-chip, rgba(0, 0, 0, 0.06));
+  --okt-emoji-accent: var(--okt-accent, #3b82f6);
+  position: fixed;
+  z-index: 100000;
+  display: flex;
+  flex-direction: column;
+  width: 316px;
+  max-width: calc(100vw - 16px);
+  height: 360px;
+  max-height: calc(100vh - 16px);
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid var(--okt-emoji-line);
+  border-radius: 12px;
+  background: var(--okt-emoji-bg);
+  color: var(--okt-emoji-ink);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.18),
+    0 2px 6px rgba(0, 0, 0, 0.08);
+  font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.okt-emoji[hidden] {
+  display: none;
+}
+
+html[data-okt-theme-mode='dark'] .okt-emoji {
+  --okt-emoji-bg: var(--okt-surface, #1f2430);
+  --okt-emoji-ink: var(--okt-text, #e5e7eb);
+  --okt-emoji-line: var(--okt-line, rgba(255, 255, 255, 0.12));
+  --okt-emoji-hover: var(--okt-chip, rgba(255, 255, 255, 0.08));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.okt-emoji__search {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--okt-emoji-line);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: 0;
+}
+
+.okt-emoji__search:focus {
+  border-color: var(--okt-emoji-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--okt-emoji-accent) 25%, transparent);
+}
+
+.okt-emoji__tabs {
+  display: flex;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--okt-emoji-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.okt-emoji--searching .okt-emoji__tabs {
+  opacity: 0.45;
+}
+
+.okt-emoji__tab {
+  flex: 1 0 auto;
+  min-width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 15px;
+  line-height: 26px;
+  cursor: pointer;
+  filter: grayscale(0.7);
+  opacity: 0.75;
+}
+
+.okt-emoji__tab:hover {
+  background: var(--okt-emoji-hover);
+  filter: none;
+  opacity: 1;
+}
+
+.okt-emoji__tab--on {
+  background: var(--okt-emoji-hover);
+  box-shadow: inset 0 -2px 0 var(--okt-emoji-accent);
+  filter: none;
+  opacity: 1;
+}
+
+.okt-emoji__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-top: 4px;
+}
+
+.okt-emoji__title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 6px 4px 4px;
+  background: var(--okt-emoji-bg);
+  color: var(--okt-emoji-soft);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.okt-emoji__grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+  padding-bottom: 4px;
+}
+
+.okt-emoji__item {
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 21px;
+  line-height: 34px;
+  cursor: pointer;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+}
+
+.okt-emoji__item:hover,
+.okt-emoji__item:focus-visible {
+  background: var(--okt-emoji-hover);
+  outline: 0;
+}
+
+.okt-emoji__item:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--okt-emoji-accent);
+}
+
+.okt-emoji__empty {
+  margin: 24px 8px;
+  color: var(--okt-emoji-soft);
+  text-align: center;
+}
+
+.okt-emoji__footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 6px 4px 0;
+  border-top: 1px solid var(--okt-emoji-line);
+  color: var(--okt-emoji-soft);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.okt-emoji__preview {
+  font-size: 20px;
+  line-height: 1;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .okt-emoji-btn {
+    transition: none;
+  }
+}

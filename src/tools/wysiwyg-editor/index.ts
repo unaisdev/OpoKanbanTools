@@ -1,5 +1,6 @@
 import { registerTool } from '@/src/core/registry';
 import { DEFAULT_TEMPLATES, parseTemplates } from './templates';
+import { DEFAULT_TYPE_TEMPLATES, mountTypeTemplates, parseTypeTemplates } from './typeTemplates';
 import { mountViewTasks } from './viewTasks';
 import { mountWysiwyg, type WysiwygOptions } from './wysiwyg';
 
@@ -62,20 +63,34 @@ registerTool({
       type: 'textarea',
       defaultValue: DEFAULT_TEMPLATES,
     },
+    {
+      key: 'typeTemplates',
+      label: 'Plantilla por tipo',
+      description:
+        'Una línea «etiqueta=Plantilla» por tipo. Si una tarea abierta no tiene descripción y tiene esa etiqueta, se ofrece empezarla con la plantilla (se abre el editor; guardas tú). Vacío: desactivado.',
+      type: 'textarea',
+      defaultValue: DEFAULT_TYPE_TEMPLATES,
+    },
   ],
   mountBoard: ({ config }) => {
+    const templates = parseTemplates(
+      typeof config.templates === 'string' ? config.templates : DEFAULT_TEMPLATES,
+    );
+    const typeMap = parseTypeTemplates(
+      typeof config.typeTemplates === 'string' ? config.typeTemplates : DEFAULT_TYPE_TEMPLATES,
+    );
+    const cleanupTypes = typeMap.size ? mountTypeTemplates(typeMap, templates) : null;
     const cleanupEditor = mountWysiwyg({
       defaultMode: MODES.includes(config.defaultMode as WysiwygOptions['defaultMode'])
         ? (config.defaultMode as WysiwygOptions['defaultMode'])
         : 'last',
       drafts: config.drafts !== false,
       bubble: config.bubble !== false,
-      templates: parseTemplates(
-        typeof config.templates === 'string' ? config.templates : DEFAULT_TEMPLATES,
-      ),
+      templates,
     });
     const cleanupView = config.viewCheckboxes !== false ? mountViewTasks() : null;
     return () => {
+      cleanupTypes?.();
       cleanupView?.();
       cleanupEditor();
     };

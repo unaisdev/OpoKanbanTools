@@ -84,11 +84,7 @@
     color-mix(in srgb, var(--okt-accent, #6366f1) 45%, transparent);
 }
 
-.okt-est__chip--none .okt-est:not(.okt-est--names) .okt-est__name {
-  display: none;
-}
-
-.okt-est__name {
+.okt-est__chip--none .okt-est__name {
   font-style: italic;
 }
 
@@ -122,4 +118,196 @@ html[data-okt-theme-mode='dark'] .okt-est__chip--over .okt-est__hours {
     #000 calc(100% - 32px),
     transparent
   );
+}
+
+/* ── Fold / menu buttons ───────────────────────────────────────────────── */
+
+.okt-est__btn,
+.okt-est__more {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 28px;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  opacity: 0.65;
+}
+
+.okt-est__btn {
+  width: 26px;
+  padding: 0;
+}
+
+.okt-est__more {
+  padding: 0 10px;
+  font-weight: 700;
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.okt-est__btn:hover,
+.okt-est__btn:focus-visible,
+.okt-est__btn[aria-expanded='true'],
+.okt-est__more:hover,
+.okt-est__more:focus-visible {
+  opacity: 1;
+  background: rgba(127, 127, 127, 0.18);
+}
+
+.okt-est__empty {
+  flex: none;
+  font-style: italic;
+  opacity: 0.6;
+}
+
+/* Folded: total, my chip and «+N» only, without taking the free space. */
+.okt-est--collapsed {
+  flex: 0 1 auto;
+  justify-content: flex-start;
+}
+
+/* ── Chips as buttons (click highlights the person's cards) ────────────── */
+
+button.okt-est__chip {
+  margin: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.okt-est__chip:hover,
+button.okt-est__chip:focus-visible {
+  background-color: rgba(127, 127, 127, 0.2);
+}
+
+.okt-est__chip--active {
+  box-shadow: inset 0 0 0 2px var(--okt-accent, #6366f1) !important;
+  background: color-mix(in srgb, var(--okt-accent, #6366f1) 22%, transparent) !important;
+}
+
+.okt-est--filtering .okt-est__chip:not(.okt-est__chip--active) {
+  opacity: 0.55;
+}
+
+html[data-okt-est-filter]:not([data-okt-daily]) .task[data-taskid]:not([data-okt-est-hl]) {
+  opacity: 0.28;
+  filter: saturate(0.3);
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+html[data-okt-est-filter]:not([data-okt-daily]) .task[data-taskid]:not([data-okt-est-hl]):hover {
+  opacity: 0.85;
+  filter: none;
+}
+
+html[data-okt-est-filter]:not([data-okt-daily]) .task[data-okt-est-hl] {
+  box-shadow: 0 0 0 2px var(--okt-accent, #6366f1), var(--okt-shadow-md, 0 4px 12px rgba(0, 0, 0, 0.15)) !important;
+}
+
+/* ── Capacity: the chip fills up to its share of the capacity ──────────── */
+
+.okt-est__chip--capacity {
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--okt-accent, #6366f1) 22%, transparent) var(--okt-est-load, 0%),
+    transparent var(--okt-est-load, 0%)
+  );
+}
+
+.okt-est__chip--capacity.okt-est__chip--over {
+  background-image: none;
+}
+
+/* ── Menu ──────────────────────────────────────────────────────────────── */
+
+.okt-est-menu {
+  position: fixed;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  width: 260px;
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--okt-line, rgba(127, 127, 127, 0.3));
+  border-radius: 12px;
+  background: var(--okt-surface, #fff);
+  box-shadow: var(--okt-shadow-lg, 0 16px 40px rgba(0, 0, 0, 0.2));
+  color: var(--okt-text, #111);
+  font: 13px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.okt-est-menu__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 8px;
+  padding: 0 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--okt-hairline, rgba(127, 127, 127, 0.2));
+  min-width: 0;
+}
+
+.okt-est-menu__group > legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--okt-text-3, #64748b);
+}
+
+.okt-est-menu label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.okt-est-menu label:hover {
+  background: var(--okt-chip, rgba(127, 127, 127, 0.1));
+}
+
+.okt-est-menu input {
+  margin: 0;
+  accent-color: var(--okt-accent, #6366f1);
+}
+
+.okt-est-menu__people {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 180px;
+  overflow-y: auto;
+  margin: -4px 0 8px 18px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--okt-hairline, rgba(127, 127, 127, 0.2));
+}
+
+.okt-est-menu__reset {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--okt-line, rgba(127, 127, 127, 0.3));
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.okt-est-menu__reset:disabled {
+  opacity: 0.45;
+  cursor: default;
 }

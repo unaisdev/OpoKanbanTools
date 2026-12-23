@@ -36,6 +36,17 @@ function relativeLuminance([r, g, b]: Rgb): number {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 }
 
+/** WCAG relative luminance (0 = black, 1 = white) of a hex color. */
+export function luminance(hex: string): number {
+  return relativeLuminance(toRgb(normalizeHex(hex) ?? '#000000'));
+}
+
+/** WCAG contrast ratio between two hex colors (1 to 21). */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 /** WCAG contrast ratio of a color against white. */
 export function contrastWithWhite(hex: string): number {
   return 1.05 / (relativeLuminance(toRgb(hex)) + 0.05);
