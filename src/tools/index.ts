@@ -16,6 +16,7 @@ import './quick-search';
 import './task-notifications';
 import './okr-tasks';
 import './estimate-summary';
+import './sprint-burndown';
 import './pr-status';
 import './pr-stack';
 import './task-relations';

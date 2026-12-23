@@ -24,8 +24,29 @@ export type BoardTask = {
   /** Custom field values keyed by field name (e.g. `Link PR`). */
   customFields: Record<string, string>;
   memberIds: string[];
+  swimlaneId: string | null;
+  /** `YYYY-MM-DD` the task was finished (moved to a done column), if it was. */
+  finishedOn: string | null;
+  /** Seconds estimated / spent (null when there is no estimate). */
+  estimate: number | null;
+  spent: number;
   /** Markdown description at page load ('' when empty). */
   description: string;
+};
+
+export type BoardSwimlane = {
+  id: string;
+  name: string;
+};
+
+/**
+ * A column cell loaded only partly (KanbanFlow pages long Done columns):
+ * tasks finished before `before` (`YYYY-MM-DD`) are not in the snapshot.
+ */
+export type PartialCell = {
+  columnId: string;
+  swimlaneId: string | null;
+  before: string | null;
 };
 
 export type BoardUser = {
@@ -54,8 +75,10 @@ export type BoardData = {
   /** Current user id (matches `avatarimg_<id>_…` avatar classes). */
   userId: string | null;
   columns: BoardColumn[];
+  swimlanes: BoardSwimlane[];
   users: Map<string, BoardUser>;
   tasks: Map<string, BoardTask>;
+  partialCells: PartialCell[];
   /** Time the current user logged today, up to page load (finished stretches). */
   todayLog: TimeSegment[];
   timer: TimerSnapshot | null;
@@ -75,6 +98,7 @@ type RawWorkEntry = {
 type RawBootstrap = {
   userId?: string;
   columns?: Array<{ uniqueId?: string; name?: string }>;
+  swimlanes?: Array<{ uniqueId?: string; name?: string }>;
   users?: Array<{ _id?: string; fullName?: string }>;
   customFields?: Array<{ _id?: string; name?: string }>;
   timerLogData?: {
@@ -95,11 +119,21 @@ type RawBootstrap = {
     }>;
   };
   taskSections?: Array<{
+    info?: {
+      columnId?: string;
+      swimlaneId?: string;
+      hasMore?: boolean;
+      nextStartDateFinished?: string;
+    };
     tasks?: Array<{
       _id?: string;
       columnId?: string;
-      columnAddTimestamp?: string | number;
+      swimlaneId?: string;
       createdTimestamp?: string | number;
+      columnAddTimestamp?: string | number;
+      dateFinished?: string | null;
+      totalSecondsEstimate?: number | null;
+      totalSecondsSpent?: number | null;
       customFields?: Array<{ customFieldId?: string; value?: unknown }>;
       members?: Array<{ userId?: string }>;
       description?: string;
@@ -144,7 +178,16 @@ function build(raw: RawBootstrap): BoardData {
   }
 
   const tasks = new Map<string, BoardTask>();
+  const partialCells: PartialCell[] = [];
   for (const section of raw.taskSections ?? []) {
+    const info = section.info;
+    if (info?.hasMore && info.columnId) {
+      partialCells.push({
+        columnId: info.columnId,
+        swimlaneId: info.swimlaneId ?? null,
+        before: info.nextStartDateFinished ?? null,
+      });
+    }
     for (const t of section.tasks ?? []) {
       if (!t._id || !t.columnId) continue;
       const customFields: Record<string, string> = {};
@@ -161,6 +204,13 @@ function build(raw: RawBootstrap): BoardData {
         memberIds: (t.members ?? [])
           .map((m) => m.userId)
           .filter((id): id is string => Boolean(id)),
+        swimlaneId: t.swimlaneId ?? null,
+        finishedOn: typeof t.dateFinished === 'string' && t.dateFinished ? t.dateFinished : null,
+        estimate:
+          typeof t.totalSecondsEstimate === 'number' && t.totalSecondsEstimate > 0
+            ? t.totalSecondsEstimate
+            : null,
+        spent: typeof t.totalSecondsSpent === 'number' ? t.totalSecondsSpent : 0,
         description: typeof t.description === 'string' ? t.description : '',
       });
     }
@@ -178,8 +228,12 @@ function build(raw: RawBootstrap): BoardData {
     columns: (raw.columns ?? [])
       .filter((c) => c.uniqueId)
       .map((c) => ({ id: c.uniqueId as string, name: c.name ?? '' })),
+    swimlanes: (raw.swimlanes ?? [])
+      .filter((s) => s.uniqueId)
+      .map((s) => ({ id: s.uniqueId as string, name: s.name ?? '' })),
     users,
     tasks,
+    partialCells,
     todayLog,
     timer,
     loadedAt: Date.now(),

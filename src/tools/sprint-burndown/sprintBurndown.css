@@ -1,0 +1,359 @@
+/* OpoKanbanTools — Burndown del sprint: header chip + chart panel. */
+
+.okt-burn {
+  --okt-burn-line: var(--okt-accent, #4f46e5);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 28px;
+  margin: 0 8px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.12);
+  color: var(--okt-text, inherit);
+  font: 600 12px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.okt-burn:hover {
+  background: rgba(127, 127, 127, 0.2);
+}
+
+.okt-burn:focus-visible {
+  outline: 2px solid var(--okt-burn-line);
+  outline-offset: 1px;
+}
+
+.okt-burn--unset {
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.okt-burn__spark {
+  display: block;
+  overflow: visible;
+}
+
+.okt-burn__mark {
+  font-size: 9px;
+  letter-spacing: -1px;
+}
+
+/* Status: icon + text, never color alone. */
+.okt-burn--ok .okt-burn__mark,
+.okt-burn-panel__status.okt-burn--ok {
+  color: #15803d;
+}
+
+.okt-burn--warn .okt-burn__mark,
+.okt-burn-panel__status.okt-burn--warn {
+  color: #b45309;
+}
+
+.okt-burn--late .okt-burn__mark,
+.okt-burn-panel__status.okt-burn--late {
+  color: #dc2626;
+}
+
+/* Lines shared by the sparkline and the chart. */
+.okt-burn__ideal {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.4;
+}
+
+.okt-burn__real {
+  fill: none;
+  stroke: var(--okt-burn-line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.okt-burn__dot {
+  fill: var(--okt-burn-line);
+  stroke: var(--okt-surface, #fff);
+  stroke-width: 2;
+}
+
+.okt-burn__spark .okt-burn__dot {
+  stroke-width: 0;
+}
+
+/* Panel. */
+.okt-burn-panel {
+  --okt-burn-line: var(--okt-accent, #4f46e5);
+  position: fixed;
+  z-index: 10000;
+  box-sizing: border-box;
+  width: 560px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 80px);
+  overflow: auto;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--okt-line, rgba(0, 0, 0, 0.1));
+  border-radius: 14px;
+  background: var(--okt-surface, #fff);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  color: var(--okt-text, #1f2937);
+  font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.okt-burn-panel__title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.okt-burn-panel__sub {
+  color: var(--okt-text-3, #6b7280);
+  font-size: 12px;
+}
+
+.okt-burn-panel__stat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 12px 0 6px;
+}
+
+.okt-burn-panel__stat strong {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.okt-burn-panel__stat > span:not(.okt-burn-panel__status) {
+  color: var(--okt-text-3, #6b7280);
+}
+
+.okt-burn-panel__status {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.okt-burn__chart {
+  position: relative;
+}
+
+.okt-burn__chart svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.okt-burn__grid {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.1;
+}
+
+.okt-burn__axis {
+  fill: var(--okt-text-3, #6b7280);
+  font-size: 10px;
+}
+
+.okt-burn__label {
+  fill: var(--okt-text, #1f2937);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.okt-burn__label--ideal {
+  fill: var(--okt-text-3, #6b7280);
+  font-weight: 500;
+}
+
+.okt-burn__cross {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.25;
+}
+
+.okt-burn__hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.okt-burn__tip {
+  position: absolute;
+  min-width: 120px;
+  padding: 7px 9px;
+  border: 1px solid var(--okt-line, rgba(0, 0, 0, 0.1));
+  border-radius: 8px;
+  background: var(--okt-surface, #fff);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.okt-burn__tipTitle {
+  margin-bottom: 3px;
+  color: var(--okt-text-3, #6b7280);
+}
+
+.okt-burn__tipRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.okt-burn__tipRow > span:last-child {
+  color: var(--okt-text-3, #6b7280);
+}
+
+.okt-burn__key {
+  width: 12px;
+  height: 0;
+  border-top: 2px solid var(--okt-burn-line);
+}
+
+.okt-burn__key--ideal {
+  border-top: 1px solid currentColor;
+  opacity: 0.5;
+}
+
+.okt-burn__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.okt-burn__table th,
+.okt-burn__table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--okt-line, rgba(0, 0, 0, 0.08));
+  text-align: right;
+}
+
+.okt-burn__table th:first-child,
+.okt-burn__table td:first-child {
+  text-align: left;
+}
+
+.okt-burn__table th {
+  color: var(--okt-text-3, #6b7280);
+  font-weight: 600;
+}
+
+.okt-burn__row--current td {
+  font-weight: 700;
+}
+
+.okt-burn-panel__toggle {
+  margin-top: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--okt-line, rgba(0, 0, 0, 0.12));
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.okt-burn-panel__notes {
+  margin: 10px 0 0;
+  padding-left: 16px;
+  color: var(--okt-text-3, #6b7280);
+  font-size: 11.5px;
+}
+
+/* Per person. */
+.okt-burn-panel__avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: rgba(127, 127, 127, 0.3);
+  background-position: center;
+  background-size: cover;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.okt-burn-panel__avatar--team {
+  background-color: var(--okt-burn-line);
+  font-size: 11px;
+}
+
+.okt-burn-panel__section {
+  margin: 14px 0 4px;
+  color: var(--okt-text-3, #6b7280);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.okt-burn-panel__people {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.okt-burn-panel__person {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 72px 92px 22px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.okt-burn-panel__person:hover {
+  background: rgba(127, 127, 127, 0.1);
+}
+
+.okt-burn-panel__person:focus-visible {
+  outline: 2px solid var(--okt-burn-line);
+  outline-offset: -2px;
+}
+
+.okt-burn-panel__person--selected {
+  background: color-mix(in srgb, var(--okt-burn-line) 14%, transparent);
+}
+
+.okt-burn-panel__person--selected:hover {
+  background: color-mix(in srgb, var(--okt-burn-line) 20%, transparent);
+}
+
+.okt-burn-panel__personName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.okt-burn-panel__person--me .okt-burn-panel__personName {
+  font-weight: 600;
+}
+
+.okt-burn-panel__personValue {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.okt-burn-panel__person .okt-burn__mark {
+  text-align: center;
+}
+
+.okt-burn-panel__person .okt-burn__spark {
+  color: var(--okt-text-3, #6b7280);
+}
